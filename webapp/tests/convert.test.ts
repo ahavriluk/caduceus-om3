@@ -1,6 +1,6 @@
 // LUT / Lightroom preset -> OM-3 film. All grades here are made up for the test (no real LUTs or presets).
 import { describe, expect, it } from 'vitest';
-import { cubeApply, fitLook, hsvToRgb, lab, lightroomExtras, lightroomTransform, looksLikeLog, parseCube, parseLightroom, rgbToHsv, type RGB, type Transform } from '../src/convert';
+import { blankFitLook, cubeApply, fitLook, hsvToRgb, lab, lightroomExtras, lightroomTransform, looksLikeLog, parseCube, parseLightroom, renderSamples, rgbToHsv, testColours, type RGB, type Transform } from '../src/convert';
 
 /** A .cube text of `tf` at size n. */
 function makeCube(tf: Transform, n = 17, title = 'Test warm'): string {
@@ -42,6 +42,19 @@ describe('.cube', () => {
     expect(r.after).toBeLessThan(r.before * 0.6);
     expect(r.look.wb && r.look.wb.a_b).toBeGreaterThan(0);                // warmer
     expect(r.look.sat.reduce((a, b) => a + b, 0)).toBeLessThan(0);         // less saturated
+    expect(r.look.lens_correction).toBeUndefined();                        // the film keeps the camera's own corners
+  });
+});
+
+describe('fitting', () => {
+  it('renders the test colours without the lens corners, so the greys keep their brightness', () => {
+    // The corners darken the ends of the 1-pixel strip; the greys sit at one end (grey 0.98 came out L* 92.7, not 98.2),
+    // and the fitter then brightened every imported film to make up for it.
+    const { rgb } = testColours();
+    const data = new Uint8ClampedArray(rgb.length * 4);
+    rgb.forEach((c, i) => { data[i * 4] = c[0] * 255 + 0.5; data[i * 4 + 1] = c[1] * 255 + 0.5; data[i * 4 + 2] = c[2] * 255 + 0.5; data[i * 4 + 3] = 255; });
+    const got = renderSamples(blankFitLook('Blank'), { width: rgb.length, height: 1, data });
+    for (let i = 0; i < 12; i++) expect(Math.abs(lab(got[i])[0] - lab(rgb[i])[0])).toBeLessThan(1);
   });
 });
 

@@ -397,10 +397,12 @@ function samplesImage(rgb: RGB[]): ImageLike {
   rgb.forEach((c, i) => { data[i * 4] = c[0] * 255 + 0.5; data[i * 4 + 1] = c[1] * 255 + 0.5; data[i * 4 + 2] = c[2] * 255 + 0.5; data[i * 4 + 3] = 255; });
   return { width: rgb.length, height: 1, data };
 }
-/** The look's colour as the OM-3 gives it (the Control Panel preview, camera-fitted), on the test colours. */
+/** The look's colour as the OM-3 gives it (the Control Panel preview, camera-fitted), on the test colours. The strip is
+ *  rendered with the lens's corners left out (`lens_correction`): they are a picture-wide effect, not a colour, and
+ *  along a strip they would darken its ends (the greys sit at one end), so the fitter would brighten every film to make up. */
 export function renderSamples(look: Look, src: ImageLike): RGB[] {
   const out = { width: src.width, height: 1, data: new Uint8ClampedArray(src.data.length) };
-  renderLook(src as ImageData, out as ImageData, look, { advice: true, camera: 'om3' });
+  renderLook(src as ImageData, out as ImageData, { ...look, lens_correction: true }, { advice: true, camera: 'om3' });
   const r: RGB[] = [];
   for (let i = 0; i < src.width; i++) r.push([out.data[i * 4] / 255, out.data[i * 4 + 1] / 255, out.data[i * 4 + 2] / 255]);
   return r;
