@@ -58,7 +58,10 @@ COLOR) to put it back.
 Yes, as a starting point, in LookLab. Choose **From LUT / preset…** and pick a `.cube`
 LUT, a Lightroom preset (`.xmp` or the older `.lrtemplate`) or a Capture One style (`.costyle`). LookLab finds the camera settings that come
 closest, shows your grade and the film side by side, and says how close they are. It's an approximation: the camera
-has 12 colour sectors, a tone curve, a WB shift and split toning, while a LUT can do much more. LUTs made for Log
+has 12 colour sectors, a tone curve, a WB shift, split toning and (from v0.30) RGB curves and Color Mix, while a LUT
+can do much more. A LUT says exactly what each colour becomes; a Lightroom preset only holds slider positions, and
+Adobe doesn't publish what its sliders do, so LookLab imitates Lightroom and a preset comes out rougher than a LUT
+(Lightroom profiles' own colour tables aren't read). LUTs made for Log
 video are flagged, since they're far too strong on a photo. For Capture One styles the Color Editor is left out
 (its format isn't published), and Capture One ICC profiles can't be used: they describe a camera's raw colour,
 not a look on a finished photo. Your file stays on your computer.
