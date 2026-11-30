@@ -1984,7 +1984,8 @@ async function gradeDialog(f: File) {
   const status = h('p', { class: 'help' }, 'Finding the camera settings that come closest… 0 %');
   const body = h('div', { class: 'grade' }, status);
   const dlg = modal(`Film from ${f.name}`, body);
-  const res = await fitLook(tf, name, (x) => new Promise<void>((r) => { status.textContent = `Finding the camera settings that come closest… ${Math.round(x * 100)} %`; setTimeout(r, 0); }));
+  const res = await fitLook(tf, name, (x) => new Promise<void>((r) => { status.textContent = `Finding the camera settings that come closest… ${Math.round(x * 100)} %`; setTimeout(r, 0); }),
+    { curves: fwSetting() >= 28 });   // the RGB curves and Color Mix, as the previews show them (splitPv)
   if (!dlg.open) return;
   const look = res.look;
   look.notes = `Made from the ${kind} "${title}" (an approximation with the camera's own settings).`.slice(0, 200);
