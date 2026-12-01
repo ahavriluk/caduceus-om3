@@ -17,6 +17,8 @@ import { satAllValue, shiftSat } from './wheel';
 import { STORE_SAVED, putSaved, readSaved, savedCopy, savedIndex, writeSaved } from './saved';
 import { JobQueue, MAX_OWN, TILE_PX, fitSize, takeFiles } from './photos';
 import { KEEP_PX, PhotoShelf, idbPhotoKV } from './photostore';
+import { decodeOrf, developHalf, kelvinForWb, readOrf, wbForKelvin, type OrfInfo } from './orf';
+import { rawToRgba } from './rawlook';
 import { isRecipe, lookFromRecipe } from './recipe';
 import {
   BANK_SCHEMA, PHOTO_RE, COLORS, OM3, OM3_NAME_MAX, PER, lookFromPhotoCode, om3NameProblem, blankProfile, defaultBank, emptyBank, fromOldLookLab, parseBank, profilesBin, readProfiles,
@@ -243,7 +245,7 @@ function shell() {
         h('a', { href: './samples/CREDITS.md', target: '_blank', rel: 'noopener' }, 'Image credits'))),
     h('div', { id: 'toast', class: 'toast', role: 'status', 'aria-live': 'polite' }),
     h('input', { type: 'file', id: 'file', multiple: true, accept: '.json,application/json,.bin,.BIN,.jpg,.JPG,.jpeg,image/jpeg,.cube,.CUBE,.xmp,.XMP,.lrtemplate,.costyle', hidden: true, onchange: om3OnFile }),
-    h('input', { type: 'file', id: 'photo', accept: 'image/*', multiple: true, hidden: true, onchange: onPhoto }),
+    h('input', { type: 'file', id: 'photo', accept: 'image/*,.orf,.ORF', multiple: true, hidden: true, onchange: onPhoto }),
     h('input', { type: 'file', id: 'grade', accept: '.cube,.CUBE,.xmp,.XMP,.lrtemplate,.costyle', hidden: true, onchange: om3OnGradeFile }));
   buildPreview();
   // owner 2026-11-13: the film list is as tall as the preview and scrolls on its own
@@ -1032,7 +1034,17 @@ function refreshProblems() {
 let srcData: ImageData | null = null;
 /** One of your own photos (owner 2026-11-21: several at once): the file, read again when you pick it so only the picked
  *  one is kept large, a small copy for the grid, and its grid picture. Nothing leaves the browser. */
-interface OwnPhoto { id: string; name: string; file: Blob; small: ImageData; big: ImageData | null; tile: HTMLCanvasElement; key?: string }
+interface OwnPhoto { id: string; name: string; file: Blob; small: ImageData; big: ImageData | null; tile: HTMLCanvasElement; key?: string;
+  /** A raw file (.ORF) added this visit: the original, and its white balance (src/orf.ts, owner 2026-11-30). */
+  raw?: { file: Blob; wb: RawWb; asShot: RawWb } }
+/** A raw photo's white balance: kelvin and tint (as the Temperature / Tint sliders), and the exact gains when they
+ *  come from the camera (as shot) or the eyedropper. */
+interface RawWb { kelvin: number; tint: number; exact?: [number, number] }
+/** The raw photo being shown: its decoded sensor data (kept for the one photo on show only) and last development. */
+let rawOn: { id: string; info: OrfInfo; data: Uint16Array; lin: { w: number; h: number; rgb: Float32Array } | null } | null = null;
+let rawPicking = false;
+let rawCtl: HTMLElement;
+const isRaw = (f: Blob & { name?: string }) => /\.orf$/i.test(f.name ?? '');
 const own: OwnPhoto[] = [];
 /** Your photos kept for your next visit (owner 2026-11-23): a preview-size copy of each in this browser's storage. */
 const shelf = (() => { try { return typeof indexedDB === 'undefined' ? null : new PhotoShelf(idbPhotoKV()); } catch { return null; } })();
@@ -1063,7 +1075,11 @@ function buildPreview() {
   };
   let dragging = false;
   const at = (e: PointerEvent) => { const r = frame.getBoundingClientRect(); setCut(((e.clientX - r.left) / r.width) * 100); };
-  frame.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; dragging = true; frame.setPointerCapture(e.pointerId); at(e); e.preventDefault(); });
+  frame.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    if (rawPicking) { pickRawWhite(frame, e); e.preventDefault(); return; }
+    dragging = true; frame.setPointerCapture(e.pointerId); at(e); e.preventDefault();
+  });
   frame.addEventListener('pointermove', (e) => { if (dragging) at(e); });
   frame.addEventListener('pointerup', () => { dragging = false; }); frame.addEventListener('pointercancel', () => { dragging = false; });
   divider.addEventListener('keydown', (e) => {
@@ -1087,11 +1103,13 @@ function buildPreview() {
           ...ASPECTS.map((a) => h('option', { value: a.id, selected: a.id === S.aspect }, a.label))), aspectHelp.q),
       h('span', { class: 'help' }, 'Includes Contrast, Sharp, Shading, Film Grain, Border, Glow, Halation and the lens corners.'),
       h('button', { class: 'link', onclick: () => $<HTMLInputElement>('#photo').click() }, 'Add your own photos…')),
+    (rawCtl = h('div', { class: 'raw-wb', hidden: true })),
     aspectHelp.box,
     h('p', { class: 'help' }, 'Drag the line on the photo to compare before and after. Shading, grain, border, glow and the lens corners follow the camera\'s own maths, checked against photos from an OM-3; colours are close but not exact (strong blues and purples differ most), so check a new look on the camera. Your own photos never leave this browser: it keeps a copy of each for your next visit, until you remove it.'));
   renderOwn();
   pickImage(S.image);
   loadKept();
+  document.addEventListener('keydown', (e) => { if (rawPicking && e.key === 'Escape') setRawPicking(false); });
 }
 
 async function pickImage(id: string) {
@@ -1099,11 +1117,19 @@ async function pickImage(id: string) {
   document.querySelectorAll('.thumb, .own-tile').forEach((t) => t.classList.toggle('on', (t as HTMLElement).dataset.id === id));
   const p = own.find((x) => x.id === id);
   for (const o of own) if (o !== p) o.big = null;   // only the picked photo is kept large
+  if (rawOn && rawOn.id !== id) rawOn = null;          // only the raw photo on show keeps its sensor data
+  renderRawCtl();
   if (p) {
-    if (!p.big) {
+    if (p.raw && !rawOn) {
+      try {
+        const buf = await p.raw.file.arrayBuffer(), info = readOrf(buf);
+        rawOn = { id, info, data: decodeOrf(buf, info), lin: null };
+        p.big = await rawDevelop(p, previewPx());
+      } catch { toast('That raw file could not be read again', 'err'); return; }
+    } else if (!p.big) {
       try { p.big = (await readPhoto(p.file, { big: true, small: false })).big; } catch { toast('That photo could not be read again', 'err'); return; }
     }
-    if (S.image === id) { srcData = p.big; schedulePreview(); }
+    if (S.image === id) { srcData = p.big; renderRawCtl(); schedulePreview(); }
     return;
   }
   try {
@@ -1136,7 +1162,7 @@ function toImageData(img: CanvasImageSource, w: number, h0: number, max = previe
 /** Reads one of your photos (turned upright from its EXIF) into the copies asked for: `big` for the preview, `small`
  *  for the grid. */
 async function readPhoto(f: Blob, want: { big: boolean; small: boolean; keep?: boolean }): Promise<{ big: ImageData | null; small: ImageData | null; keep: Blob | null }> {
-  const bmp = await createImageBitmap(f, { imageOrientation: 'from-image' } as ImageBitmapOptions);
+  const bmp = isRaw(f) ? await rawBitmap(f) : await createImageBitmap(f, { imageOrientation: 'from-image' } as ImageBitmapOptions);
   try {
     return {
       big: want.big ? toImageData(bmp, bmp.width, bmp.height) : null,
@@ -1144,6 +1170,123 @@ async function readPhoto(f: Blob, want: { big: boolean; small: boolean; keep?: b
       keep: want.keep ? await keepCopy(bmp) : null,
     };
   } finally { bmp.close(); }
+}
+
+/** A raw file developed as shot, as a bitmap (for the grid, the kept copy and the first look). */
+async function rawBitmap(f: Blob): Promise<ImageBitmap> {
+  const buf = await f.arrayBuffer(), info = readOrf(buf), data = decodeOrf(buf, info);
+  const d = developHalf(data, info, info.wb);
+  return createImageBitmap(new ImageData(rawToRgba(d.rgb, d.w, d.h), d.w, d.h));
+}
+/** The gains (red, blue; green 1) for a raw photo's white balance. */
+function rawGains(info: OrfInfo, wb: RawWb): [number, number] {
+  if (wb.exact) return wb.exact;
+  const q = wbForKelvin(info, wb.kelvin), t = 2 ** (0.008 * wb.tint);
+  return [q[0] * t, q[1] * t];
+}
+/** Develops the raw photo on show with its white balance, at most `max` px on its long side. */
+async function rawDevelop(p: OwnPhoto, max: number): Promise<ImageData> {
+  const r = rawOn!, d = developHalf(r.data, r.info, rawGains(r.info, p.raw!.wb));
+  r.lin = d;
+  const bmp = await createImageBitmap(new ImageData(rawToRgba(d.rgb, d.w, d.h), d.w, d.h));
+  try { return toImageData(bmp, bmp.width, bmp.height, max); } finally { bmp.close(); }
+}
+let rawBusy = false, rawAgain = false;
+/** After a white balance change: develop again (one at a time; the last change wins), the grid picture too. */
+async function rawRedo() {
+  const p = own.find((x) => x.id === S.image);
+  if (!p?.raw || !rawOn || rawOn.id !== p.id) return;
+  if (rawBusy) { rawAgain = true; return; }
+  rawBusy = true;
+  try {
+    do {
+      rawAgain = false;
+      p.big = await rawDevelop(p, previewPx());
+      if (S.image === p.id) { srcData = p.big; schedulePreview(); }
+    } while (rawAgain);
+    const bmp = await createImageBitmap(p.big!);
+    p.small = toImageData(bmp, bmp.width, bmp.height, TILE_PX, true); bmp.close();
+    drawTile(p);
+  } finally { rawBusy = false; }
+}
+
+/** The raw photo's white balance under the preview (only for a raw file added this visit): Temperature in kelvin
+ *  (the camera's own white balance for each colour temperature, from the file), Tint, an eyedropper, As shot. */
+function renderRawCtl() {
+  if (!rawCtl) return;
+  const p = own.find((x) => x.id === S.image);
+  if (!p?.raw || !rawOn || rawOn.id !== p.id) { rawCtl.hidden = true; rawCtl.replaceChildren(); return; }
+  rawCtl.hidden = false;
+  const wb = p.raw.wb, as = p.raw.asShot;
+  const set = (k: 'kelvin' | 'tint', v: number) => {
+    if (k === 'kelvin' && v < 2000) v = as.kelvin;                  // the slider's double-click (0): as shot
+    const now = p.raw!.wb;
+    p.raw!.wb = { kelvin: k === 'kelvin' ? v : now.kelvin, tint: k === 'tint' ? v : now.tint };
+    rawRedo();
+  };
+  const row = (k: 'kelvin' | 'tint', label: string, cls: string) => {
+    const kel = k === 'kelvin';
+    const { inp, out } = slider(kel ? 2000 : -100, kel ? 14000 : 100, wb[k], (v) => set(k, v), kel ? (v) => `${v} K` : undefined, `Raw ${label}`);
+    if (kel) inp.step = '50';
+    inp.classList.add(cls);
+    return h('div', { class: 'crow pwb-row' }, h('span', { class: 'cname' }, label), steps(inp), out);
+  };
+  const hp = helpParts('Raw white balance', [
+    'Your raw file (.ORF) is developed here from the sensor data, so white balance works as in Lightroom or DxO: the colours are made again, not shifted. Temperature uses the camera\'s own white balance for each colour temperature, read from the file; Tint moves between green (−) and magenta (+).',
+    'How to use: click the eyedropper, then something in the photo that should be grey or white; or move the sliders. As shot puts back what the camera chose. Both sides of the before / after line show it; the After side adds the film.',
+    'The development follows the camera\'s Natural look (its tone curve, measured from OM-3 JPEGs), so it is close to the camera\'s own JPEG but not exact. The kept copy for your next visit is the photo as shot; add the raw file again to change its white balance.']);
+  rawCtl.replaceChildren(
+    h('div', { class: 'cam-head' },
+      h('span', { class: 'lbl' }, 'Raw white balance', hp.q),
+      h('span', { class: 'help' }, `as shot ${as.kelvin} K, ${signed(as.tint)}`),
+      h('button', { class: 'link', onclick: () => { p.raw!.wb = { ...as }; renderRawCtl(); rawRedo(); } }, 'As shot')),
+    hp.box,
+    h('div', { class: 'pwb-pick' },
+      h('button', { class: `pwb-drop${rawPicking ? ' on' : ''}`, 'aria-pressed': String(rawPicking), title: 'White balance eyedropper: click a grey or white spot in the photo', onclick: () => setRawPicking(!rawPicking) },
+        dropIcon(), rawPicking ? 'Click a grey or white spot… (Esc)' : 'Eyedropper')),
+    row('kelvin', 'Temperature', 'pwb-temp'),
+    row('tint', 'Tint', 'pwb-tint'));
+}
+function dropIcon(): SVGSVGElement {
+  const s = svgEl('svg', { viewBox: '0 0 24 24', width: 16, height: 16, 'aria-hidden': 'true' });
+  s.append(svgEl('path', { d: 'M14.5 4.5l5 5M17 2.5l4.5 4.5-3 3-4.5-4.5zM14 8l-8.5 8.5L4 21l4.5-1.5L17 11', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linejoin': 'round' }));
+  return s;
+}
+function setRawPicking(on: boolean) {
+  rawPicking = on;
+  document.querySelector('.pv-frame')?.classList.toggle('picking', on);
+  renderRawCtl();
+}
+/** The eyedropper on a raw photo: the clicked spot (a small square of the developed linear colour) made neutral in the
+ *  camera's own colour space, then shown as kelvin and tint. */
+function pickRawWhite(frame: HTMLElement, e: PointerEvent) {
+  const p = own.find((x) => x.id === S.image), r = rawOn;
+  if (!p?.raw || !r?.lin) { setRawPicking(false); return; }
+  const L = r.lin, rect = frame.getBoundingClientRect(), cr = cropRect(L.w, L.h, S.aspect);
+  const cx = cr.x + ((e.clientX - rect.left) / rect.width) * cr.w, cy = cr.y + ((e.clientY - rect.top) / rect.height) * cr.h;
+  const rad = Math.max(2, Math.round(L.w / 300));
+  let m = [0, 0, 0], n = 0, clip = 0;
+  for (let y = Math.max(0, Math.round(cy) - rad); y <= Math.min(L.h - 1, Math.round(cy) + rad); y++) for (let x = Math.max(0, Math.round(cx) - rad); x <= Math.min(L.w - 1, Math.round(cx) + rad); x++) {
+    const q = (y * L.w + x) * 3;
+    if (L.rgb[q] > 0.98 || L.rgb[q + 1] > 0.98 || L.rgb[q + 2] > 0.98) clip++;
+    m[0] += L.rgb[q]; m[1] += L.rgb[q + 1]; m[2] += L.rgb[q + 2]; n++;
+  }
+  m = m.map((v) => v / Math.max(1, n));
+  if (clip > n / 2) { toast('That spot is blown out (pure white): its colour can\'t be told. Pick a light grey or an off-white.', 'err'); return; }
+  if (Math.min(...m) < 0.002) { toast('That spot is too dark to tell its colour. Pick a light grey or an off-white.', 'err'); return; }
+  // back to the camera's white-balanced space (the colour matrix inverted), then the gains that make it neutral
+  const M = r.info.matrix, inv = inv3(M), v = [0, 1, 2].map((i) => inv[3 * i] * m[0] + inv[3 * i + 1] * m[1] + inv[3 * i + 2] * m[2]);
+  if (Math.min(...v) <= 0) { toast('That spot\'s colour is out of reach. Pick a light grey or an off-white.', 'err'); return; }
+  const g = rawGains(r.info, p.raw.wb), exact: [number, number] = [g[0] * v[1] / v[0], g[1] * v[1] / v[2]];
+  const { kelvin, tint } = kelvinForWb(r.info, exact);
+  p.raw.wb = { kelvin, tint, exact };
+  setRawPicking(false);
+  rawRedo();
+  toast(`Temperature ${kelvin} K, Tint ${signed(tint)}`);
+}
+function inv3(a: number[]): number[] {
+  const [A, B, C, D, E, F, G, H, I] = a, det = A * (E * I - F * H) - B * (D * I - F * G) + C * (D * H - E * G);
+  return [(E * I - F * H) / det, (C * H - B * I) / det, (B * F - C * E) / det, (F * G - D * I) / det, (A * I - C * G) / det, (C * D - A * F) / det, (D * H - E * G) / det, (B * G - A * H) / det, (A * E - B * D) / det];
 }
 
 /** The copy kept for your next visit: upright, at most KEEP_PX on its long side, as a JPEG. */
@@ -1185,6 +1328,12 @@ async function onPhoto(e: Event) {
     try {
       const { big, small, keep } = await readPhoto(f, { big: !shown, small: true, keep: !!shelf });   // the others are read large when picked
       const p: OwnPhoto = { id: `own${++ownSeq}`, name: f.name || 'Photo', file: keep ?? f, small: small!, big, tile: h('canvas', { class: 'own-cv' }) };
+      if (isRaw(f)) {
+        const info = readOrf(await f.slice(0, Math.min(f.size, 4 << 20)).arrayBuffer().then((b) => b));   // the notes sit before the sensor data
+        const as = { ...kelvinForWb(info, info.wb), exact: info.wb };
+        p.raw = { file: f, wb: { ...as }, asShot: as };
+        if (!keep) p.file = f;
+      }
       drawTile(p);
       own.push(p); renderOwn();
       if (!shown) { shown = true; pickImage(p.id); }
