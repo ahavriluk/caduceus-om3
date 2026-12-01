@@ -70,8 +70,8 @@ const grainSize = (l: Look) => ({ 1: 15, 2: 25, 3: 40 } as Record<number, number
 const stableId = (s: string) => {        // a UUID-like id from the name (the same film gives the same id)
   let a = 0x811c9dc5, b = 0x12345678;
   for (const ch of s) { a = Math.imul(a ^ ch.charCodeAt(0), 16777619) >>> 0; b = Math.imul(b ^ ch.charCodeAt(0), 2246822519) >>> 0; }
-  const x = (a.toString(16) + b.toString(16) + (a ^ b).toString(16) + 'abcdef0123456789').slice(0, 32).toUpperCase().padEnd(32, '0');
-  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20, 32)}`;
+  // 32 hex digits, no dashes: as Lightroom writes a preset's UUID
+  return [a, b, a ^ b, Math.imul(a, 31) ^ b].map((v) => (v >>> 0).toString(16).padStart(8, '0')).join('').toUpperCase();
 };
 
 /** A Lightroom / Camera Raw preset (.xmp) for one film. `group` is the preset folder Lightroom shows. */
