@@ -1,5 +1,8 @@
 # Roadmap
 
+> **This fork:** [Video Sharpening Off alpha.1](releases/v0.40.3-video-sharpening-alpha.1/NOTES.md) is an
+> experimental, camera-unverified pre-release. The upstream photo-only roadmap below is otherwise unchanged.
+
 **[See this roadmap as a page, with the GitHub issues](https://androidfanman.github.io/caduceus-om3/pages/roadmap/)** (it reads this file).
 
 What's planned for Caduceus for OM-3. Nothing here is promised or dated: features land when they work on a real camera.

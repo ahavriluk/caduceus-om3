@@ -185,7 +185,7 @@ The camera's **Firmware Version** page (wrench tab, page 6) shows Caduceus's ver
 
 ### Experimental video sharpening Off
 
-On this local branch, Custom menu > **4. Information** > **Camera Info Settings** > **Information 1**
+On this unofficial test branch, Custom menu > **4. Information** > **Camera Info Settings** > **Information 1**
 has a final **Video Sharpening Off** checkbox. **Unchecked = Stock**, **checked = Off**. The initial default is
 Stock. This is one global setting, independent of the three information displays, films, and COLOR profiles,
 and is saved with the camera's settings at menu exit or power-off.
@@ -196,8 +196,8 @@ remain stock. Returning to Stock restores the camera's own gain computation; the
 slider is not changed.
 
 This is an **experimental, camera-unverified** feature. Emulator tests exercise the checkbox, persistence, and
-native gain/packed-parameter output, not actual recorded image quality or every video format. No camera flashing
-is part of this implementation task.
+native gain/packed-parameter output, not actual recorded image quality or every video format. See the
+[alpha.1 instructions](../releases/v0.40.3-video-sharpening-alpha.1/NOTES.md) before considering a camera test.
 
 See the [questions and answers](FAQ.md): no films in the list, settings that don't show in the photo, freezes, lost changes, video and more.
 

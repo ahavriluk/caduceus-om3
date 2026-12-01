@@ -9840,3 +9840,17 @@ Still not checked on the camera: a photo on a film with a shift (live view shows
 - **Still camera-only:** actual recorded-video sharpness, coverage across recording formats, photo-image fidelity,
   timing and camera safety. Zeroing this parameter is not proof that every sharpening engine is disabled.
 
+## Video Sharpening Off fork release alpha.1 (2026-12-01; emulator only, not camera-tested)
+- Upstream PR #121 was declined on scope/maintenance grounds. The maintainer explicitly welcomed continuing on a
+  fork. The user authorized a single unofficial test pre-release on `ahavriluk/caduceus-om3`; no merge into `main`.
+- Release base: fork feature branch `937633c`, including upstream's later LookLab/docs changes. This release makes
+  no new sharpening-hook changes. `firmware/VERSION` uses short name `v0.40.3-s1` to fit the nine-character on-camera
+  value, with `video-sharpening-alpha.1; unofficial` in the full debug name.
+- Tag/release name: `v0.40.3-video-sharpening-alpha.1`. Both launchers select it explicitly because the patcher's
+  normal ordering prefers stable v0.40.3 over its prereleases. The upstream release remains available explicitly.
+- Packaging uses the existing `mkpatch.py` / `patch.py` path, checksums and a tagged-source ZIP. No original/decoded
+  firmware, prebuilt camera update, private settings or card image is published. Exact committed-build, emulator
+  and extracted-archive reproduction results are attached as `TEST-RESULTS.txt`.
+- No workflow dispatch, `main` push or inherited historical-release publication. Real recorded-video behavior,
+  every-format coverage and camera safety remain unverified; no physical camera/card access or flashing.
+

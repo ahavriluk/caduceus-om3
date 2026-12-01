@@ -1,8 +1,9 @@
 <h1 align="center">Caduceus for OM-3</h1>
 
-> **Experimental branch:** adds a global Video Sharpening Off menu toggle. This is not a released or
-> camera-tested firmware. Menu/persistence and native parameter tests are described in
-> [Using it](docs/USING.md#experimental-video-sharpening-off).
+> **Unofficial video-sharpening test fork:** [alpha.1](https://github.com/ahavriluk/caduceus-om3/releases/tag/v0.40.3-video-sharpening-alpha.1)
+> adds a global Video Sharpening Off menu toggle. **Not camera-tested or an upstream release.**
+> Start with the [test-release instructions and limitations](releases/v0.40.3-video-sharpening-alpha.1/NOTES.md).
+> This branch's launchers select the alpha, not upstream stable.
 
 <p align="center"><strong>Film looks and a color editor, built into the OM SYSTEM OM-3.</strong></p>
 
@@ -20,7 +21,7 @@
 </p>
 
 <p align="center">
-  Latest: <b>v0.40.3</b> (2026-11-23)
+  Upstream stable base: <b>v0.40.3</b> (2026-11-23); this fork's test version: <b>video-sharpening-alpha.1</b>
 </p>
 
 ## What it does

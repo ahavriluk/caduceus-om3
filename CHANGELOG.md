@@ -8,6 +8,7 @@ What changed in each version of Caduceus for OM-3, newest first. To install or u
 
 | Version | Released | What's new |
 |---|---|---|
+| [v0.40.3-video-sharpening-alpha.1](#v0403-video-sharpening-alpha1-unofficial-test-version) | 2026-12-01 (unofficial test version) | Fork-only global Video Sharpening Off checkbox; emulator-tested, not camera-tested |
 | [v0.40.3](#v0403) | 2026-11-23 | Halation Radius (Bloom / Tight / Medium / Wide, by fernandezk26) and faster Halation; WB compensation kept apart for films and the camera's own picture modes (#99); fixes: Film Grain on Drive Priority (#91), Magnify in the crop modes (#97), each photo's own film in playback (#93), Delete's long press (#101) |
 | [v0.40.3-beta4](#v0403-beta4-test-version) | 2026-11-21 (test version) | WB compensation kept apart for films and the camera's own picture modes: no half-press needed, the camera's own setting never written by us |
 | [v0.40.3-beta3](#v0403-beta3-test-version) | 2026-11-21 (test version) | Fixes: no shut-down with Film Grain on Drive Priority (#91); Magnify and the Image Aspect screen in the crop modes (#97); the camera's own picture modes keep their own WB compensation (#99); Delete's long press (#101). Replaces beta2 |
@@ -53,6 +54,13 @@ What changed in each version of Caduceus for OM-3, newest first. To install or u
 
 Versions are named v0.N from v0.18 on. Earlier builds were called "test N" while they were tried on the camera; the
 same number is used here (test 17 = v0.17).
+
+## v0.40.3-video-sharpening-alpha.1 (unofficial test version)
+
+Fork-only experimental pre-release, based on v0.40.3. A global **Video Sharpening Off** checkbox, default Stock,
+kept across power-off. Intended for supported video/live-view processing classes; tested saved-still request
+outputs remain stock. Not camera-tested, not proof of all-format coverage and not an upstream video feature.
+Camera version: `0.40.3-s1`. See the [test instructions and rollback](releases/v0.40.3-video-sharpening-alpha.1/NOTES.md).
 
 ## LookLab update (2026-11-26)
 LookLab only; the firmware is unchanged.
