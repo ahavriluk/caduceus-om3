@@ -136,7 +136,9 @@ export function parseLightroom(text: string, fileName = ''): LrPreset {
     const t = /title\s*=\s*(?:ZSTR\s*)?"([^"]*)"/.exec(text) ?? /internalName\s*=\s*"([^"]*)"/.exec(text);
     if (t) name = t[1].replace(/^\$\$\$\/[^=]*=/, '');
   } else throw new Error('This is not a Lightroom preset (.xmp or .lrtemplate) we can read.');
-  return { name: name.trim() || 'Preset', s, curves, strings };
+  const unq = (t: string) => t.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  for (const k of Object.keys(strings)) strings[k] = unq(strings[k]);
+  return { name: unq(name).trim() || 'Preset', s, curves, strings };
 }
 
 const LR_COLOURS = ['Red', 'Orange', 'Yellow', 'Green', 'Aqua', 'Blue', 'Purple', 'Magenta'];

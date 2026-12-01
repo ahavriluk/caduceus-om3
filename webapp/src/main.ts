@@ -12,6 +12,7 @@ import { ASPECTS, cropRect, filmWbKelvin, lastHalation, renderLook } from './pre
 import { makeZip } from './zip';
 import { applyCurvesBin, curvesBin, readCurvesBin } from './curvesbin';
 import { rrpreset } from './rapidraw';
+import { c1Style, lrPreset } from './presetexport';
 import { previewToneLut } from './tone';
 import { satAllValue, shiftSat } from './wheel';
 import { STORE_SAVED, putSaved, readSaved, savedCopy, savedIndex, writeSaved } from './saved';
@@ -2315,7 +2316,13 @@ async function om3ShareProfile(l: Look) {
       h('button', { onclick: () => download(`${rrName(l.name)}.om3look.json`, JSON.stringify(exportLook(l), null, 1), 'application/json') }, 'Download')),
     h('div', { class: 'ex-row' },
       h('div', {}, h('b', {}, 'RapidRAW preset'), h('p', { class: 'help' }, 'This look as a .rrpreset for RapidRAW (Presets › Import), for ORF files. An approximation of the camera look.')),
-      h('button', { onclick: () => download(`${rrName(l.name)}.rrpreset`, rrpreset(bankPack([l]), 0), 'application/json') }, 'Download'))));
+      h('button', { onclick: () => download(`${rrName(l.name)}.rrpreset`, rrpreset(bankPack([l]), 0), 'application/json') }, 'Download')),
+    h('div', { class: 'ex-row' },
+      h('div', {}, h('b', {}, 'Lightroom preset (.xmp)'), h('p', { class: 'help' }, 'This look for Lightroom or Camera Raw (Presets › Import Presets), for raw files: Camera Natural profile, colours, curves, split toning, grain. An approximation of the camera look.')),
+      h('button', { onclick: () => download(`${rrName(l.name)}.xmp`, lrPreset(l), 'application/rdf+xml') }, 'Download')),
+    h('div', { class: 'ex-row' },
+      h('div', {}, h('b', {}, 'Capture One style (.costyle)'), h('p', { class: 'help' }, 'This look for Capture One (Styles › Import), for raw files: curves, split toning as Color Balance, grain. The per-colour changes can\'t be written (the Color Editor\'s format isn\'t published). An approximation.')),
+      h('button', { onclick: () => download(`${rrName(l.name)}.costyle`, c1Style(l), 'application/xml') }, 'Download'))));
 }
 const bankPack = (looks: Look[]): Pack => ({ schema: PACK_SCHEMA, name: O.name, looks, slots: {} });
 
@@ -2408,6 +2415,8 @@ function om3ExportDialog() {
   const busy = async (b: HTMLButtonElement, f: () => Promise<void>) => { b.disabled = true; try { await f(); } catch (e) { toast((e as Error).message, 'err'); } finally { b.disabled = probs.length > 0; } };
   const looks = O.bank.flat().filter(Boolean) as Look[];
   const rrAll = () => makeZip(looks.map((l, i) => ({ name: `${String(i + 1).padStart(2, '0')}-${rrName(l.name)}.rrpreset`, data: new TextEncoder().encode(rrpreset(bankPack(looks), i)) })));
+  const lrAll = () => makeZip(looks.map((l, i) => ({ name: `${String(i + 1).padStart(2, '0')}-${rrName(l.name)}.xmp`, data: new TextEncoder().encode(lrPreset(l, `Caduceus · ${O.name}`)) })));
+  const c1All = () => makeZip(looks.map((l, i) => ({ name: `${String(i + 1).padStart(2, '0')}-${rrName(l.name)}.costyle`, data: new TextEncoder().encode(c1Style(l)) })));
   const fmt = (p: Problem) => (p.look !== undefined ? `${at(Math.floor(p.look / PER), p.look % PER)} (${O.bank[Math.floor(p.look / PER)][p.look % PER]?.name || 'no name'}): ` : '') + p.message;
   const toCard: HTMLButtonElement = h('button', { class: 'primary', disabled: probs.length > 0, onclick: () => busy(toCard, async () => om3ToCard(await cardFiles())) }, 'Save to card…');
   const zip: HTMLButtonElement = h('button', {
@@ -2463,6 +2472,12 @@ function om3ExportDialog() {
     h('div', { class: 'ex-row' },
       h('div', {}, h('b', {}, 'RapidRAW presets (.rrpreset)'), h('p', { class: 'help' }, 'Every look as its own preset in a zip, for ORF files. Approximate.')),
       h('button', { disabled: !looks.length, onclick: () => download(`${fname}-rapidraw.zip`, rrAll(), 'application/zip') }, `All ${looks.length} (.zip)`)),
+    h('div', { class: 'ex-row' },
+      h('div', {}, h('b', {}, 'Lightroom presets (.xmp)'), h('p', { class: 'help' }, 'Every look as a Lightroom / Camera Raw preset, in one folder (Presets › Import Presets, pick the zip), for raw files. Approximate.')),
+      h('button', { disabled: !looks.length, onclick: () => download(`${fname}-lightroom.zip`, lrAll(), 'application/zip') }, `All ${looks.length} (.zip)`)),
+    h('div', { class: 'ex-row' },
+      h('div', {}, h('b', {}, 'Capture One styles (.costyle)'), h('p', { class: 'help' }, 'Every look as a Capture One style in a zip (unzip, then Styles › Import), for raw files. Without the per-colour changes. Approximate.')),
+      h('button', { disabled: !looks.length, onclick: () => download(`${fname}-captureone.zip`, c1All(), 'application/zip') }, `All ${looks.length} (.zip)`)),
     h('p', { class: 'help' }, 'The camera checks every file and ignores one that fails. A new LOOKS.BIN keeps the camera on its current setting until you pick a film. From v0.29 only LOOKS.BIN matters (the rest is built into the firmware), and the camera ignores a set of films it already had: change anything here to make it new.')));
 }
 
