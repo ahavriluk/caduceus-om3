@@ -8,7 +8,7 @@ import {
 } from './pack';
 import { History } from './history';
 import { fromLibrary, libraryOrigin, resetLook } from './reset';
-import { ASPECTS, cropRect, lastHalation, renderLook } from './preview';
+import { ASPECTS, cropRect, filmWbKelvin, lastHalation, renderLook } from './preview';
 import { makeZip } from './zip';
 import { applyCurvesBin, curvesBin, readCurvesBin } from './curvesbin';
 import { rrpreset } from './rapidraw';
@@ -1184,6 +1184,25 @@ function rawGains(info: OrfInfo, wb: RawWb): [number, number] {
   const q = wbForKelvin(info, wb.kelvin), t = 2 ** (0.008 * wb.tint);
   return [q[0] * t, q[1] * t];
 }
+/** For a raw photo, a film's WB mode is the white balance the camera would shoot with: the raw developed at that
+ *  kelvin, for the After side (made in the background the first time, then kept for that kelvin). */
+let rawFilm: { id: string; kelvin: number; img: ImageData } | null = null, rawFilmBusy = false;
+function rawAfterSrc(l: Look): ImageData | null {
+  const p = own.find((x) => x.id === S.image), r = rawOn;
+  if (!p?.raw || !r || r.id !== p.id) return null;
+  const k = filmWbKelvin(l.film_wb);
+  if (!k) return null;
+  if (rawFilm && rawFilm.id === p.id && rawFilm.kelvin === k) return rawFilm.img;
+  if (!rawFilmBusy) {
+    rawFilmBusy = true;
+    (async () => {
+      const d = developHalf(r.data, r.info, wbForKelvin(r.info, k));
+      const bmp = await createImageBitmap(new ImageData(rawToRgba(d.rgb, d.w, d.h), d.w, d.h));
+      try { rawFilm = { id: p.id, kelvin: k, img: toImageData(bmp, bmp.width, bmp.height) }; } finally { bmp.close(); }
+    })().catch(() => { /* keep the plain preview */ }).finally(() => { rawFilmBusy = false; schedulePreview(); });
+  }
+  return null;
+}
 /** Develops the raw photo on show with its white balance, at most `max` px on its long side. */
 async function rawDevelop(p: OwnPhoto, max: number): Promise<ImageData> {
   const r = rawOn!, d = developHalf(r.data, r.info, rawGains(r.info, p.raw!.wb));
@@ -1233,7 +1252,7 @@ function renderRawCtl() {
   };
   const hp = helpParts('Raw white balance', [
     'Your raw file (.ORF) is developed here from the sensor data, so white balance works as in Lightroom or DxO: the colours are made again, not shifted. Temperature uses the camera\'s own white balance for each colour temperature, read from the file; Tint moves between green (−) and magenta (+).',
-    'How to use: click the eyedropper, then something in the photo that should be grey or white; or move the sliders. As shot puts back what the camera chose. Both sides of the before / after line show it; the After side adds the film.',
+    'How to use: click the eyedropper, then something in the photo that should be grey or white; or move the sliders. As shot puts back what the camera chose. The Before side shows it. The After side shows the film: with the film\'s WB mode on Auto it keeps this white balance; with a WB mode set (Sunny, Shade, a kelvin…) the raw is developed at that one instead, as the camera would shoot with it, so the two are not added together.',
     'The development follows the camera\'s Natural look (its tone curve, measured from OM-3 JPEGs), so it is close to the camera\'s own JPEG but not exact. The kept copy for your next visit is the photo as shot; add the raw file again to change its white balance.']);
   rawCtl.replaceChildren(
     h('div', { class: 'cam-head' },
@@ -1430,7 +1449,13 @@ function schedulePreview() {
     const l = cur();
     if (!l) { ctx.putImageData(srcData, -cr.x, -cr.y, cr.x, cr.y, cr.w, cr.h); return; }
     const out = ctx.createImageData(srcData.width, srcData.height);
-    renderLook(srcData, out, splitPv(l), { advice: true, camera: CAM, crop: cr });
+    // a raw photo under a film with a WB mode: the After side is the raw developed at the film's WB (as the camera
+    // shoots with it), so the film's WB is not added on top of the photo's
+    const lk = splitPv(l), alt = rawAfterSrc(lk);
+    if (alt && alt.width === srcData.width && alt.height === srcData.height) {
+      const { film_wb: _fw, ...noWb } = lk;
+      renderLook(alt, out, noWb, { advice: true, camera: CAM, crop: cr });
+    } else renderLook(srcData, out, lk, { advice: true, camera: CAM, crop: cr });
     ctx.putImageData(out, -cr.x, -cr.y, cr.x, cr.y, cr.w, cr.h);
     afterPreview?.();
   });
