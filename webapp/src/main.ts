@@ -16,6 +16,7 @@ import { previewToneLut } from './tone';
 import { satAllValue, shiftSat } from './wheel';
 import { STORE_SAVED, putSaved, readSaved, savedCopy, savedIndex, writeSaved } from './saved';
 import { JobQueue, MAX_OWN, TILE_PX, fitSize, takeFiles } from './photos';
+import { decodeTiff, isTiff, TiffError } from './tiff';
 import { KEEP_PX, PhotoShelf, idbPhotoKV } from './photostore';
 import { decodeOrf, developHalf, kelvinForWb, readOrf, wbForKelvin, type OrfInfo } from './orf';
 import { rawToRgba } from './rawlook';
@@ -1163,10 +1164,22 @@ function toImageData(img: CanvasImageSource, w: number, h0: number, max = previe
   return ctx.getImageData(0, 0, W, H);
 }
 
+/** A TIFF is read at most this big (long side, px): twice the preview's largest working size. */
+const TIFF_PX = 4096;
+/** One of your photos as an upright bitmap. TIFFs go through LookLab's own reader (only Safari opens them itself);
+ *  wide-gamut ones (Adobe RGB, ProPhoto …) come back in sRGB, as the browser shows other photos. */
+async function photoBitmap(f: Blob): Promise<ImageBitmap> {
+  if (isTiff(new Uint8Array(await f.slice(0, 4).arrayBuffer()))) {
+    const t = await decodeTiff(await f.arrayBuffer(), { maxSide: TIFF_PX });
+    return createImageBitmap(new ImageData(t.data as Uint8ClampedArray<ArrayBuffer>, t.width, t.height));
+  }
+  return createImageBitmap(f, { imageOrientation: 'from-image' } as ImageBitmapOptions);
+}
+
 /** Reads one of your photos (turned upright from its EXIF) into the copies asked for: `big` for the preview, `small`
  *  for the grid. */
 async function readPhoto(f: Blob, want: { big: boolean; small: boolean; keep?: boolean }): Promise<{ big: ImageData | null; small: ImageData | null; keep: Blob | null }> {
-  const bmp = isRaw(f) ? await rawBitmap(f) : await createImageBitmap(f, { imageOrientation: 'from-image' } as ImageBitmapOptions);
+  const bmp = isRaw(f) ? await rawBitmap(f) : await photoBitmap(f);
   try {
     return {
       big: want.big ? toImageData(bmp, bmp.width, bmp.height) : null,
@@ -1354,7 +1367,7 @@ async function onPhoto(e: Event) {
   inp.value = '';
   if (!files.length) return;
   const { take, notImages, overMax } = takeFiles(own.length, files);
-  let bad = notImages, shown = false;
+  let bad = notImages, shown = false, why = '';
   for (const f of take) {
     try {
       const { big, small, keep } = await readPhoto(f, { big: !shown, small: true, keep: !!shelf });   // the others are read large when picked
@@ -1379,9 +1392,9 @@ async function onPhoto(e: Event) {
           if (!own.includes(p)) await shelf.remove(p.key);
         } catch { keepFailed(); }
       }
-    } catch { bad++; }
+    } catch (err) { bad++; if (err instanceof TiffError && !why) why = `${f.name}: ${err.message}`; }
   }
-  const msg = [overMax ? `Up to ${MAX_OWN} photos at once: ${overMax} not added.` : '', bad ? `${bad} file${bad > 1 ? 's' : ''} could not be read as a photo.` : ''].filter(Boolean).join(' ');
+  const msg = [overMax ? `Up to ${MAX_OWN} photos at once: ${overMax} not added.` : '', bad ? `${bad} file${bad > 1 ? 's' : ''} could not be read as a photo.` : '', why].filter(Boolean).join(' ');
   if (msg) toast(msg, 'err');
 }
 
