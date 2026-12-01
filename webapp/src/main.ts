@@ -1050,6 +1050,8 @@ const own: OwnPhoto[] = [];
 const shelf = (() => { try { return typeof indexedDB === 'undefined' ? null : new PhotoShelf(idbPhotoKV()); } catch { return null; } })();
 let keepWarned = false;
 const keepFailed = () => { if (!keepWarned) { keepWarned = true; toast('This browser would not keep your photos: they are here until you close the page', 'err'); } };
+let rawKeepWarned = false;
+const rawKeepFailed = () => { if (!rawKeepWarned) { rawKeepWarned = true; toast('This browser has no room to keep the raw file: next time the photo is there as shot (add the .ORF again for its white balance)', 'err'); } };
 let ownSeq = 0;
 const tileJobs = new JobQueue();
 let canvas: HTMLCanvasElement;
@@ -1125,6 +1127,8 @@ async function pickImage(id: string) {
         const buf = await p.raw.file.arrayBuffer(), info = readOrf(buf);
         rawOn = { id, info, data: decodeOrf(buf, info), lin: null };
         p.big = await rawDevelop(p, previewPx());
+        const bmp = await createImageBitmap(p.big);     // the grid picture with the white balance kept from last time
+        p.small = toImageData(bmp, bmp.width, bmp.height, TILE_PX, true); bmp.close(); drawTile(p);
       } catch { toast('That raw file could not be read again', 'err'); return; }
     } else if (!p.big) {
       try { p.big = (await readPhoto(p.file, { big: true, small: false })).big; } catch { toast('That photo could not be read again', 'err'); return; }
@@ -1226,6 +1230,7 @@ async function rawRedo() {
     const bmp = await createImageBitmap(p.big!);
     p.small = toImageData(bmp, bmp.width, bmp.height, TILE_PX, true); bmp.close();
     drawTile(p);
+    if (p.key && shelf) shelf.setWb(p.key, p.raw.wb).catch(() => {});   // remembered for the next visit
   } finally { rawBusy = false; }
 }
 
@@ -1253,7 +1258,7 @@ function renderRawCtl() {
   const hp = helpParts('Raw white balance', [
     'Your raw file (.ORF) is developed here from the sensor data, so white balance works as in Lightroom or DxO: the colours are made again, not shifted. Temperature uses the camera\'s own white balance for each colour temperature, read from the file; Tint moves between green (−) and magenta (+).',
     'How to use: click the eyedropper, then something in the photo that should be grey or white; or move the sliders. As shot puts back what the camera chose. The Before side shows it. The After side shows the film: with the film\'s WB mode on Auto it keeps this white balance; with a WB mode set (Sunny, Shade, a kelvin…) the raw is developed at that one instead, as the camera would shoot with it, so the two are not added together.',
-    'The development follows the camera\'s Natural look (its tone curve, measured from OM-3 JPEGs), so it is close to the camera\'s own JPEG but not exact. The kept copy for your next visit is the photo as shot; add the raw file again to change its white balance.']);
+    'The development follows the camera\'s Natural look (its tone curve, measured from OM-3 JPEGs), so it is close to the camera\'s own JPEG but not exact. The raw file is kept in this browser for your next visit (about 17 MB each), with the white balance you set; if the browser has no room for it, the photo is kept as shot.']);
   rawCtl.replaceChildren(
     h('div', { class: 'cam-head' },
       h('span', { class: 'lbl' }, 'Raw white balance', hp.q),
@@ -1329,6 +1334,13 @@ async function loadKept() {
     try {
       const { small } = await readPhoto(k.blob, { big: false, small: true });
       const p: OwnPhoto = { id: `own${++ownSeq}`, name: k.name, file: k.blob, small: small!, big: null, tile: h('canvas', { class: 'own-cv' }), key: k.key };
+      if (k.raw) {                                     // a raw photo kept whole: still raw, with its white balance
+        try {
+          const info = readOrf(await k.raw.slice(0, Math.min(k.raw.size, 4 << 20)).arrayBuffer());
+          const as = { ...kelvinForWb(info, info.wb), exact: info.wb };
+          p.raw = { file: k.raw, wb: k.wb ? { ...k.wb } : { ...as }, asShot: as };
+        } catch { /* the kept copy still shows it */ }
+      }
       drawTile(p); own.push(p);
     } catch { shelf.remove(k.key).catch(() => {}); }   // a copy this browser can no longer read
   }
@@ -1357,7 +1369,15 @@ async function onPhoto(e: Event) {
       own.push(p); renderOwn();
       if (!shown) { shown = true; pickImage(p.id); }
       if (shelf && keep) {
-        try { p.key = await shelf.add(p.name, keep); if (!own.includes(p)) await shelf.remove(p.key); } catch { keepFailed(); }
+        try {
+          if (p.raw) {
+            // the original raw file too (about 17 MB), so the photo is still raw next time; a browser with no room for
+            // it keeps the photo as shot
+            try { p.key = await shelf.add(p.name, keep, { raw: f, wb: p.raw.wb }); }
+            catch { p.key = await shelf.add(p.name, keep); rawKeepFailed(); }
+          } else p.key = await shelf.add(p.name, keep);
+          if (!own.includes(p)) await shelf.remove(p.key);
+        } catch { keepFailed(); }
       }
     } catch { bad++; }
   }
