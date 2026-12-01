@@ -21,10 +21,10 @@ export function isTiff(b: Uint8Array): boolean {
     (b[0] === 0x4d && b[1] === 0x4d && b[2] === 0 && (b[3] === 42 || b[3] === 43)));
 }
 
-const TYPE_SIZE: Record<number, number> = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 13: 4 };
-interface Entry { type: number; count: number; at: number }   // `at`: where the value starts in the file
+export const TYPE_SIZE: Record<number, number> = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 13: 4 };
+export interface Entry { type: number; count: number; at: number }   // `at`: where the value starts in the file
 
-class Ifd {
+export class Ifd {
   constructor(private v: DataView, private le: boolean, readonly e: Map<number, Entry>) {}
   has(tag: number) { return this.e.has(tag); }
   nums(tag: number): number[] {
@@ -61,7 +61,19 @@ class Ifd {
   }
 }
 
-function readIfds(v: DataView): { le: boolean; ifds: Ifd[] } {
+/** The directory at `off` (its entries; offsets in the file). */
+export function ifdAt(v: DataView, le: boolean, off: number): Ifd {
+  const n = v.getUint16(off, le), e = new Map<number, Entry>();
+  for (let i = 0; i < n; i++) {
+    const p = off + 2 + i * 12;
+    const tag = v.getUint16(p, le), type = v.getUint16(p + 2, le), count = v.getUint32(p + 4, le);
+    const size = (TYPE_SIZE[type] ?? 1) * count;
+    e.set(tag, { type, count, at: size <= 4 ? p + 8 : v.getUint32(p + 8, le) });
+  }
+  return new Ifd(v, le, e);
+}
+
+export function readIfds(v: DataView): { le: boolean; ifds: Ifd[] } {
   if (v.byteLength < 8) throw new TiffError('This file is too short to be a TIFF.');
   const b0 = v.getUint8(0);
   const le = b0 === 0x49;
@@ -77,14 +89,7 @@ function readIfds(v: DataView): { le: boolean; ifds: Ifd[] } {
     if (off + 2 > v.byteLength) break;
     const n = v.getUint16(off, le);
     if (off + 2 + n * 12 + 4 > v.byteLength) break;
-    const e = new Map<number, Entry>();
-    for (let i = 0; i < n; i++) {
-      const p = off + 2 + i * 12;
-      const tag = v.getUint16(p, le), type = v.getUint16(p + 2, le), count = v.getUint32(p + 4, le);
-      const size = (TYPE_SIZE[type] ?? 1) * count;
-      e.set(tag, { type, count, at: size <= 4 ? p + 8 : v.getUint32(p + 8, le) });
-    }
-    ifds.push(new Ifd(v, le, e));
+    ifds.push(ifdAt(v, le, off));
     off = v.getUint32(off + 2 + n * 12, le);
   }
   if (!ifds.length) throw new TiffError('This TIFF has no picture in it.');

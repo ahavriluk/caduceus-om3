@@ -19,7 +19,7 @@ import { STORE_SAVED, putSaved, readSaved, savedCopy, savedIndex, writeSaved } f
 import { JobQueue, MAX_OWN, TILE_PX, fitSize, takeFiles } from './photos';
 import { decodeTiff, isTiff, TiffError } from './tiff';
 import { KEEP_PX, PhotoShelf, idbPhotoKV } from './photostore';
-import { decodeOrf, developHalf, kelvinForWb, readOrf, wbForKelvin, type OrfInfo } from './orf';
+import { isRawName, MIN_PREVIEW, RawError, rawHead, rawOpen, type Gains, type RawHead, type RawPhoto } from './rawfile';
 import { rawToRgba } from './rawlook';
 import { isRecipe, lookFromRecipe } from './recipe';
 import {
@@ -247,7 +247,7 @@ function shell() {
         h('a', { href: './samples/CREDITS.md', target: '_blank', rel: 'noopener' }, 'Image credits'))),
     h('div', { id: 'toast', class: 'toast', role: 'status', 'aria-live': 'polite' }),
     h('input', { type: 'file', id: 'file', multiple: true, accept: '.json,application/json,.bin,.BIN,.jpg,.JPG,.jpeg,image/jpeg,.cube,.CUBE,.xmp,.XMP,.lrtemplate,.costyle', hidden: true, onchange: om3OnFile }),
-    h('input', { type: 'file', id: 'photo', accept: 'image/*,.orf,.ORF', multiple: true, hidden: true, onchange: onPhoto }),
+    h('input', { type: 'file', id: 'photo', accept: 'image/*,.orf,.ORF,.dng,.DNG', multiple: true, hidden: true, onchange: onPhoto }),
     h('input', { type: 'file', id: 'grade', accept: '.cube,.CUBE,.xmp,.XMP,.lrtemplate,.costyle', hidden: true, onchange: om3OnGradeFile }));
   buildPreview();
   // owner 2026-11-13: the film list is as tall as the preview and scrolls on its own
@@ -1037,23 +1037,23 @@ let srcData: ImageData | null = null;
 /** One of your own photos (owner 2026-11-21: several at once): the file, read again when you pick it so only the picked
  *  one is kept large, a small copy for the grid, and its grid picture. Nothing leaves the browser. */
 interface OwnPhoto { id: string; name: string; file: Blob; small: ImageData; big: ImageData | null; tile: HTMLCanvasElement; key?: string;
-  /** A raw file (.ORF) added this visit: the original, and its white balance (src/orf.ts, owner 2026-11-30). */
+  /** A raw file (.ORF or DNG): the original, and its white balance (src/rawfile.ts, owner 2026-11-30). */
   raw?: { file: Blob; wb: RawWb; asShot: RawWb } }
 /** A raw photo's white balance: kelvin and tint (as the Temperature / Tint sliders), and the exact gains when they
  *  come from the camera (as shot) or the eyedropper. */
 interface RawWb { kelvin: number; tint: number; exact?: [number, number] }
 /** The raw photo being shown: its decoded sensor data (kept for the one photo on show only) and last development. */
-let rawOn: { id: string; info: OrfInfo; data: Uint16Array; lin: { w: number; h: number; rgb: Float32Array } | null } | null = null;
+let rawOn: { id: string; raw: RawPhoto; lin: { w: number; h: number; rgb: Float32Array } | null } | null = null;
 let rawPicking = false;
 let rawCtl: HTMLElement;
-const isRaw = (f: Blob & { name?: string }) => /\.orf$/i.test(f.name ?? '');
+const isRaw = (f: Blob & { name?: string }) => isRawName(f.name ?? '');
 const own: OwnPhoto[] = [];
 /** Your photos kept for your next visit (owner 2026-11-23): a preview-size copy of each in this browser's storage. */
 const shelf = (() => { try { return typeof indexedDB === 'undefined' ? null : new PhotoShelf(idbPhotoKV()); } catch { return null; } })();
 let keepWarned = false;
 const keepFailed = () => { if (!keepWarned) { keepWarned = true; toast('This browser would not keep your photos: they are here until you close the page', 'err'); } };
 let rawKeepWarned = false;
-const rawKeepFailed = () => { if (!rawKeepWarned) { rawKeepWarned = true; toast('This browser has no room to keep the raw file: next time the photo is there as shot (add the .ORF again for its white balance)', 'err'); } };
+const rawKeepFailed = () => { if (!rawKeepWarned) { rawKeepWarned = true; toast('This browser has no room to keep the raw file: next time the photo is there as shot (add the raw file again for its white balance)', 'err'); } };
 let ownSeq = 0;
 const tileJobs = new JobQueue();
 let canvas: HTMLCanvasElement;
@@ -1126,8 +1126,7 @@ async function pickImage(id: string) {
   if (p) {
     if (p.raw && !rawOn) {
       try {
-        const buf = await p.raw.file.arrayBuffer(), info = readOrf(buf);
-        rawOn = { id, info, data: decodeOrf(buf, info), lin: null };
+        rawOn = { id, raw: rawOpen(await p.raw.file.arrayBuffer(), p.name), lin: null };
         p.big = await rawDevelop(p, previewPx());
         const bmp = await createImageBitmap(p.big);     // the grid picture with the white balance kept from last time
         p.small = toImageData(bmp, bmp.width, bmp.height, TILE_PX, true); bmp.close(); drawTile(p);
@@ -1191,15 +1190,39 @@ async function readPhoto(f: Blob, want: { big: boolean; small: boolean; keep?: b
 }
 
 /** A raw file developed as shot, as a bitmap (for the grid, the kept copy and the first look). */
-async function rawBitmap(f: Blob): Promise<ImageBitmap> {
-  const buf = await f.arrayBuffer(), info = readOrf(buf), data = decodeOrf(buf, info);
-  const d = developHalf(data, info, info.wb);
+async function rawBitmap(f: Blob & { name?: string }): Promise<ImageBitmap> {
+  const buf = await f.arrayBuffer(), name = f.name ?? '', head = rawHead(buf, name);
+  if ('why' in head) {
+    // a DNG LookLab can't develop (JPEG XL, lossy): its own JPEG preview, when it is big enough to be the photo
+    const pv = head.preview;
+    if (!pv || Math.max(pv.w, pv.h) < MIN_PREVIEW) throw new RawError(`${name}: ${head.why} Export it as a DNG without JPEG XL (or as a TIFF or JPEG).`);
+    const bmp = await createImageBitmap(new Blob([new Uint8Array(buf, pv.offset, pv.length)], { type: 'image/jpeg' }));
+    return turned(bmp, head.orientation);
+  }
+  const raw = rawOpen(buf, name), d = raw.develop(raw.asShot);
   return createImageBitmap(new ImageData(rawToRgba(d.rgb, d.w, d.h), d.w, d.h));
 }
+/** A bitmap turned upright for an EXIF orientation (3, 6, 8: the ones cameras write). */
+async function turned(bmp: ImageBitmap, o: number): Promise<ImageBitmap> {
+  if (o !== 3 && o !== 6 && o !== 8) return bmp;
+  const side = o !== 3, c = document.createElement('canvas');
+  c.width = side ? bmp.height : bmp.width; c.height = side ? bmp.width : bmp.height;
+  const ctx = c.getContext('2d')!;
+  ctx.translate(c.width / 2, c.height / 2); ctx.rotate(o === 3 ? Math.PI : o === 6 ? Math.PI / 2 : -Math.PI / 2);
+  ctx.drawImage(bmp, -bmp.width / 2, -bmp.height / 2); bmp.close();
+  return createImageBitmap(c);
+}
+/** A raw file's white balance notes (an ORF's sit in its first megabytes; a DNG is read whole), or null when it
+ *  can only be shown from its preview. */
+async function rawNotes(f: Blob, name: string): Promise<RawHead | null> {
+  const orf = /\.orf$/i.test(name);
+  const h = rawHead(await (orf ? f.slice(0, Math.min(f.size, 4 << 20)) : f).arrayBuffer(), name);
+  return 'why' in h ? null : h;
+}
 /** The gains (red, blue; green 1) for a raw photo's white balance. */
-function rawGains(info: OrfInfo, wb: RawWb): [number, number] {
+function rawGains(raw: RawHead, wb: RawWb): Gains {
   if (wb.exact) return wb.exact;
-  const q = wbForKelvin(info, wb.kelvin), t = 2 ** (0.008 * wb.tint);
+  const q = raw.wbForKelvin(wb.kelvin), t = 2 ** (0.008 * wb.tint);
   return [q[0] * t, q[1] * t];
 }
 /** For a raw photo, a film's WB mode is the white balance the camera would shoot with: the raw developed at that
@@ -1214,7 +1237,7 @@ function rawAfterSrc(l: Look): ImageData | null {
   if (!rawFilmBusy) {
     rawFilmBusy = true;
     (async () => {
-      const d = developHalf(r.data, r.info, wbForKelvin(r.info, k));
+      const d = r.raw.develop(r.raw.wbForKelvin(k));
       const bmp = await createImageBitmap(new ImageData(rawToRgba(d.rgb, d.w, d.h), d.w, d.h));
       try { rawFilm = { id: p.id, kelvin: k, img: toImageData(bmp, bmp.width, bmp.height) }; } finally { bmp.close(); }
     })().catch(() => { /* keep the plain preview */ }).finally(() => { rawFilmBusy = false; schedulePreview(); });
@@ -1223,7 +1246,7 @@ function rawAfterSrc(l: Look): ImageData | null {
 }
 /** Develops the raw photo on show with its white balance, at most `max` px on its long side. */
 async function rawDevelop(p: OwnPhoto, max: number): Promise<ImageData> {
-  const r = rawOn!, d = developHalf(r.data, r.info, rawGains(r.info, p.raw!.wb));
+  const r = rawOn!, d = r.raw.develop(rawGains(r.raw, p.raw!.wb));
   r.lin = d;
   const bmp = await createImageBitmap(new ImageData(rawToRgba(d.rgb, d.w, d.h), d.w, d.h));
   try { return toImageData(bmp, bmp.width, bmp.height, max); } finally { bmp.close(); }
@@ -1270,9 +1293,9 @@ function renderRawCtl() {
     return h('div', { class: 'crow pwb-row' }, h('span', { class: 'cname' }, label), steps(inp), out);
   };
   const hp = helpParts('Raw white balance', [
-    'Your raw file (.ORF) is developed here from the sensor data, so white balance works as in Lightroom or DxO: the colours are made again, not shifted. Temperature uses the camera\'s own white balance for each colour temperature, read from the file; Tint moves between green (−) and magenta (+).',
+    'Your raw file (.ORF, or a DNG such as DxO PureRAW\'s) is developed here from the sensor data, so white balance works as in Lightroom or DxO: the colours are made again, not shifted. Temperature uses the camera\'s own white balance for each colour temperature, read from the file (for a DNG, from its colour matrices, so its kelvin can differ a little from the camera\'s); Tint moves between green (−) and magenta (+).',
     'How to use: click the eyedropper, then something in the photo that should be grey or white; or move the sliders. As shot puts back what the camera chose. The Before side shows it. The After side shows the film: with the film\'s WB mode on Auto it keeps this white balance; with a WB mode set (Sunny, Shade, a kelvin…) the raw is developed at that one instead, as the camera would shoot with it, so the two are not added together.',
-    'The development follows the camera\'s Natural look (its tone curve, measured from OM-3 JPEGs), so it is close to the camera\'s own JPEG but not exact. The raw file is kept in this browser for your next visit (about 17 MB each), with the white balance you set; if the browser has no room for it, the photo is kept as shot.']);
+    'The development follows the camera\'s Natural look (its tone curve, measured from OM-3 JPEGs), so it is close to the camera\'s own JPEG but not exact. The raw file is kept in this browser for your next visit (about 17 MB for an .ORF, 40 to 70 MB for a DNG), with the white balance you set; if the browser has no room for it, the photo is kept as shot.']);
   rawCtl.replaceChildren(
     h('div', { class: 'cam-head' },
       h('span', { class: 'lbl' }, 'Raw white balance', hp.q),
@@ -1313,10 +1336,10 @@ function pickRawWhite(frame: HTMLElement, e: PointerEvent) {
   if (clip > n / 2) { toast('That spot is blown out (pure white): its colour can\'t be told. Pick a light grey or an off-white.', 'err'); return; }
   if (Math.min(...m) < 0.002) { toast('That spot is too dark to tell its colour. Pick a light grey or an off-white.', 'err'); return; }
   // back to the camera's white-balanced space (the colour matrix inverted), then the gains that make it neutral
-  const M = r.info.matrix, inv = inv3(M), v = [0, 1, 2].map((i) => inv[3 * i] * m[0] + inv[3 * i + 1] * m[1] + inv[3 * i + 2] * m[2]);
+  const M = r.raw.matrix(rawGains(r.raw, p.raw.wb)), inv = inv3(M), v = [0, 1, 2].map((i) => inv[3 * i] * m[0] + inv[3 * i + 1] * m[1] + inv[3 * i + 2] * m[2]);
   if (Math.min(...v) <= 0) { toast('That spot\'s colour is out of reach. Pick a light grey or an off-white.', 'err'); return; }
-  const g = rawGains(r.info, p.raw.wb), exact: [number, number] = [g[0] * v[1] / v[0], g[1] * v[1] / v[2]];
-  const { kelvin, tint } = kelvinForWb(r.info, exact);
+  const g = rawGains(r.raw, p.raw.wb), exact: Gains = [g[0] * v[1] / v[0], g[1] * v[1] / v[2]];
+  const { kelvin, tint } = r.raw.kelvinForWb(exact);
   p.raw.wb = { kelvin, tint, exact };
   setRawPicking(false);
   rawRedo();
@@ -1350,9 +1373,11 @@ async function loadKept() {
       const p: OwnPhoto = { id: `own${++ownSeq}`, name: k.name, file: k.blob, small: small!, big: null, tile: h('canvas', { class: 'own-cv' }), key: k.key };
       if (k.raw) {                                     // a raw photo kept whole: still raw, with its white balance
         try {
-          const info = readOrf(await k.raw.slice(0, Math.min(k.raw.size, 4 << 20)).arrayBuffer());
-          const as = { ...kelvinForWb(info, info.wb), exact: info.wb };
-          p.raw = { file: k.raw, wb: k.wb ? { ...k.wb } : { ...as }, asShot: as };
+          const head = await rawNotes(k.raw, k.name);
+          if (head) {
+            const as = { ...head.kelvinForWb(head.asShot), exact: head.asShot };
+            p.raw = { file: k.raw, wb: k.wb ? { ...k.wb } : { ...as }, asShot: as };
+          }
         } catch { /* the kept copy still shows it */ }
       }
       drawTile(p); own.push(p);
@@ -1373,9 +1398,9 @@ async function onPhoto(e: Event) {
     try {
       const { big, small, keep } = await readPhoto(f, { big: !shown, small: true, keep: !!shelf });   // the others are read large when picked
       const p: OwnPhoto = { id: `own${++ownSeq}`, name: f.name || 'Photo', file: keep ?? f, small: small!, big, tile: h('canvas', { class: 'own-cv' }) };
-      if (isRaw(f)) {
-        const info = readOrf(await f.slice(0, Math.min(f.size, 4 << 20)).arrayBuffer().then((b) => b));   // the notes sit before the sensor data
-        const as = { ...kelvinForWb(info, info.wb), exact: info.wb };
+      const head = isRaw(f) ? await rawNotes(f, f.name) : null;   // null too for a DNG shown from its preview
+      if (head) {
+        const as = { ...head.kelvinForWb(head.asShot), exact: head.asShot };
         p.raw = { file: f, wb: { ...as }, asShot: as };
         if (!keep) p.file = f;
       }
@@ -1393,7 +1418,11 @@ async function onPhoto(e: Event) {
           if (!own.includes(p)) await shelf.remove(p.key);
         } catch { keepFailed(); }
       }
-    } catch (err) { bad++; if (err instanceof TiffError && !why) why = `${f.name}: ${err.message}`; }
+    } catch (err) {
+      bad++;
+      if (!why && err instanceof TiffError) why = `${f.name}: ${err.message}`;
+      else if (!why && err instanceof RawError) why = err.message;
+    }
   }
   const msg = [overMax ? `Up to ${MAX_OWN} photos at once: ${overMax} not added.` : '', bad ? `${bad} file${bad > 1 ? 's' : ''} could not be read as a photo.` : '', why].filter(Boolean).join(' ');
   if (msg) toast(msg, 'err');
