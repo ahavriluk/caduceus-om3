@@ -114,8 +114,7 @@ properly, check the battery is fully charged and try once more. If you know how,
 
 1. Put the card back in your computer and delete **`DCOLYMP/E1479999.BIN`**, so the camera isn't updated again by
    accident.
-2. Put the card in the camera, switch it on **away from your face** (on the rear screen, not at the viewfinder: see
-   below) and **half-press the shutter once**: that loads your films (the first
+2. Put the card in the camera, switch it on and **half-press the shutter once**: that loads your films (the first
    time, from the card into the camera's own memory). From then on your films and the changes you make on the camera
    live in the camera: any card works, even a blank one (from v0.29.1 also no card at all).
 3. Turn the mode dial to the COLOR position and open **Picture Mode**. After COLOR 1–4 you'll find **FILM 1–20**.
@@ -160,10 +159,10 @@ The camera is then exactly as it came from OM, on firmware 1.1.
 
 ## If something goes wrong
 
-**The camera restarts over and over the first time you switch it on after updating.** This can happen when that first
-switch-on is at the viewfinder (your eye at it). Switch the camera off and on again: it starts normally from then on.
-To avoid it, switch on the first time after an update on the rear screen
-([#124](https://github.com/androidfanman/caduceus-om3/issues/124)).
+**The camera restarts over and over when you switch it on at the viewfinder.** With Caduceus the viewfinder stays
+black for up to about a second after switching on. If the camera is switched off during that black moment, the next
+switch-on at the viewfinder can restart over and over. Switch the camera off and on again: it then starts normally.
+A fix is being tested for the next beta ([#124](https://github.com/androidfanman/caduceus-om3/issues/124)).
 
 **The camera freezes or switches off.** Take the battery out for a few seconds. Then (before v0.29) check that the
 firmware and `OM3MOD/GUIDES.BIN` come from the same version (`VERSION.txt` in `SD card files` says which one you made). If it keeps
