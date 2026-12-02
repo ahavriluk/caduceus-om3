@@ -8,6 +8,7 @@ What changed in each version of Caduceus for OM-3, newest first. To install or u
 
 | Version | Released | What's new |
 |---|---|---|
+| [v0.40.3-video-sharpening-alpha.2](#v0403-video-sharpening-alpha2-unofficial-diagnostic-version) | 2026-12-01 (unofficial diagnostic version) | Corrected published settings read; native request/setting/gain summaries; recorded-video result unconfirmed |
 | [v0.40.3-video-sharpening-alpha.1](#v0403-video-sharpening-alpha1-unofficial-test-version) | 2026-12-01 (unofficial test version) | Fork-only global Video Sharpening Off checkbox; emulator-tested, not camera-tested |
 | [v0.40.3](#v0403) | 2026-11-23 | Halation Radius (Bloom / Tight / Medium / Wide, by fernandezk26) and faster Halation; WB compensation kept apart for films and the camera's own picture modes (#99); fixes: Film Grain on Drive Priority (#91), Magnify in the crop modes (#97), each photo's own film in playback (#93), Delete's long press (#101) |
 | [v0.40.3-beta4](#v0403-beta4-test-version) | 2026-11-21 (test version) | WB compensation kept apart for films and the camera's own picture modes: no half-press needed, the camera's own setting never written by us |
@@ -54,6 +55,13 @@ What changed in each version of Caduceus for OM-3, newest first. To install or u
 
 Versions are named v0.N from v0.18 on. Earlier builds were called "test N" while they were tried on the camera; the
 same number is used here (test 17 = v0.17).
+
+## v0.40.3-video-sharpening-alpha.2 (unofficial diagnostic version)
+
+Alpha.1 showed no recorded-video effect in a tester's Natural/+2 case. Alpha.2 reads the published uncached settings
+record and adds sampled native gain/request diagnostics to the existing background log. No per-frame file writes or
+waits; sample capture is disabled until DEBUG.TXT's first report. The request gate is unchanged.
+**Not a confirmed video fix.** Camera version `0.40.3-s2`; see [test/log instructions](releases/v0.40.3-video-sharpening-alpha.2/NOTES.md).
 
 ## v0.40.3-video-sharpening-alpha.1 (unofficial test version)
 

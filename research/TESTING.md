@@ -397,6 +397,7 @@ emulator test as proposed here would have failed. "Maybe" means it depends on a 
 
 | Where | Symptom | Catchable | Test that would catch it |
 |---|---|---|---|
+| Fork video-sharpening alpha.1, 2026-12-01 | Checkbox shown but Natural-profile recordings in video dial mode at Sharpness +2 look unchanged | No, the recorded-video result | `video-sharpening-off-keeps-stills-and-stock` catches the separate published/local-settings disagreement defect after expansion; it does not model real cache coherence or the tester's recording path |
 | v0.29.5, #53 | Video live view freezes at the first half-press after a photo session | Yes, the code path | `video-boot-after-photo-boot` |
 | v0.29.5, #54 | A live dial turn between M and a custom mode gives COLOR profiles "*" | Yes, with the in-between state poked in | `live-dial-turn-waits-for-the-mode-code` |
 | DS1, #54 | After a live turn to C1 and back, M shows COLOR 1 instead of its own picture mode | No | None, the camera's own picture-mode write at a turn |

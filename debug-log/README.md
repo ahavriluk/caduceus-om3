@@ -1,5 +1,10 @@
 # Sending a debug log
 
+**This fork's diagnostic alpha.2:** follow the [Stock / Off / Stock recording procedure](../releases/v0.40.3-video-sharpening-alpha.2/NOTES.md#controlled-recording-test).
+Its `VIDEO SHARPENING (s2)` lines report sampled helper calls, classes, settings and native/output gains. Sampling
+starts at the first DEBUG.TXT report and runs in memory only; the ordinary background writer saves the summary after
+a shutter release. Keep a separate log for each clip. Samples include live view and are not encoded-frame counts.
+
 If something goes wrong with Caduceus for OM-3 (v0.27 or later), a debug log tells us what the camera loaded and what
 it was doing.
 

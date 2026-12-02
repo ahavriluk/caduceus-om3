@@ -197,7 +197,18 @@ slider is not changed.
 
 This is an **experimental, camera-unverified** feature. Emulator tests exercise the checkbox, persistence, and
 native gain/packed-parameter output, not actual recorded image quality or every video format. See the
-[alpha.1 instructions](../releases/v0.40.3-video-sharpening-alpha.1/NOTES.md) before considering a camera test.
+[diagnostic alpha.2 instructions](../releases/v0.40.3-video-sharpening-alpha.2/NOTES.md) before considering a camera test.
+
+**Camera report, 2026-12-01:** alpha.1's checkbox is visible, but a tester's Natural-profile recordings in video
+dial mode at Sharpness +2 were unchanged with Off selected. Alpha.1 is not a confirmed working video-Off fix.
+This working tree corrects a cross-CPU settings read by taking a CRC-checked snapshot of the published uncached
+settings record on each eligible gain call. That correction is not in alpha.1 and still needs camera validation.
+
+**Diagnostic alpha.2** adds a `VIDEO SHARPENING (s2)` summary to the existing `CADLOG.TXT`. Put `DEBUG.TXT` in
+`OM3MOD` before starting; a shutter half-press/release enables sampling and writes a report. After stopping each
+recording, another half-press/release writes the collected request/setting/gain counts in the background.
+No file writes or waits are introduced in the image worker. Counters include live view, are sampled under a
+non-waiting lock and do not identify encoded recording frames. Follow the alpha.2 procedure for separate logs.
 
 See the [questions and answers](FAQ.md): no films in the list, settings that don't show in the photo, freezes, lost changes, video and more.
 

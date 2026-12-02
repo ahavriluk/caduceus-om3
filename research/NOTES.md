@@ -9854,3 +9854,56 @@ Still not checked on the camera: a photo on a film with a shift (live view shows
 - No workflow dispatch, `main` push or inherited historical-release publication. Real recorded-video behavior,
   every-format coverage and camera safety remain unverified; no physical camera/card access or flashing.
 
+## Alpha.1 recorded-video failure and published-settings read (2026-12-01; camera report + local analysis)
+- Camera report from codefist ([fork discussion](https://github.com/ahavriluk/caduceus-om3/discussions/2#discussioncomment-20062323)):
+  checkbox visible, standard colours, Natural, video dial, Sharpness +2. Recorded clips with the checkbox on/off
+  both retain the apparent +2 sharpening. This is negative real-camera evidence; alpha.1 does not meet the requested
+  result in that test. No recordings or camera diagnostic log were supplied with the report.
+- Concrete sharing defect in our new gain hook: it calls `si_ld` and reads cached `si_ram` / `si_ok`. The earlier
+  native MVR image-worker trace reached this gain helper on CPU2, while menu updates operate on the cached settings
+  copy. No cross-CPU handoff was provided for that copy. Existing `hl_hp` (editor.s) explicitly uses an isolated
+  uncached line for a shutter-task/capture-task handoff. The emulator does not validate real data-cache coherence.
+  This is a plausible explanation, not proof of the camera report's cause or of recording-format coverage.
+- Local correction: `vs_value` copies the published `SI_U` record into a 40-byte stack snapshot, validates
+  magic/version/length and CRC, and reads Off from that snapshot on each eligible gain call. It does not use the
+  menu's local cache or a per-CPU once-only latch. Missing/inconsistent/corrupt snapshots retain Stock. The existing
+  UI writer publishes both settings-store aliases; no new flash writer, mutable shared latch, hook site or widened
+  request-class gate is introduced. A save held by the native busy flag applies after the existing writer retry.
+- Tests now include Sharpness +2 and both published/local disagreement directions. Extra native key2 cases are
+  coefficient tests; key2 has not been traced end to end to the tester's actual Natural recording request.
+  Real video ownership, every-format coverage and pixel results remain outside the synthetic native-call tests.
+- Uncommitted local work only. Published alpha.1, its tag and release assets are unchanged. No new release,
+  public reply, camera/card access or flashing is authorized in this continuation.
+- **Local validation:** all 12 selected checks pass, including menu/persistence, the expanded native gain tests,
+  screen-info/video regressions and the hook/load-order/patch audits. Running the expanded gain test against the
+  original alpha.1 build reports `caught`, specifically for published Off/local Stock and published Stock/local
+  Off: alpha.1 follows the local copy in both cases. This validates the changed state-read contract, not real
+  cache simulation or recorded-video results.
+- The final-source rebuild matches the passing candidate's `main.bin`, GUIDES, LABELS and TONES byte for byte.
+  Source SHA-256 `81e1a9b2ac08dc2bc0d1e7018445525fd5bbbbcab886aa5f333072f8f2400320`;
+  decoded main SHA-256 `e966a0b40c0b5d56162f2a9c4f5d5376727daefbf450ba327914b71fc967e898`.
+  Python syntax and whitespace checks pass. The temporary update file was removed. These are focused checks,
+  not a fresh full-suite pass or authorization to ship a release.
+
+## Diagnostic video sharpening alpha.2 (2026-12-01; emulator only, camera result pending)
+- User authorized a new build/release, committing the scoped work, and a reply with instructions in fork
+  Discussion #2. Keep `main` and the published alpha.1 tag/assets unchanged.
+- `vs_value` uses the published uncached record; bad snapshots return -1 so diagnostics distinguish invalid
+  settings from valid Stock. The gain override accepts only value 1, keeping native gain on bad input.
+- `vs_sample` records flags, native Sharpness, setting, gain in/out, eligibility and cumulative category counts.
+  Enabled only by `vs_text` at the first DEBUG.TXT report. A non-waiting atomic bset lock protects an isolated,
+  uncached 128-byte block; a busy capture is skipped. No cached access to that shared block, no file calls,
+  no waits and no new task in the image worker. `vs_text` copies a snapshot under the same lock and releases it
+  before formatting through the existing background CADLOG writer. A previous-report count helps bracket REC,
+  but samples still include live-view work; they do not establish accepted encoded-frame provenance.
+- Diagnostic tests cover Off, Stock, invalid published record, rejected class, disabled sampling and a busy
+  capture lock, with exact state/output comparisons and a real card-log summary. An additional boot test sets
+  Off through the photo menu, verifies the Off diagnostic report after a video restart, then boots without
+  DEBUG.TXT and confirms sampling remains disabled. The initial test incorrectly reused photo navigation from
+  a fresh video boot; that scenario was corrected without changing firmware or reducing assertions.
+- All 14 selected feature/log/safety checks pass across the initial and corrected-menu runs. Native request
+  coverage remains the existing synthetic classes, with Sharpness 0 / -7 / +2; no new class gate.
+- Release tag `v0.40.3-video-sharpening-alpha.2`; camera short name `0.40.3-s2`. Launchers select alpha.2 explicitly.
+  The download contains patch/source/debug marker/checksums/test evidence only, not OM firmware or a card image.
+  Full committed-build and extracted-package validation is attached as `TEST-RESULTS.txt` after completion.
+

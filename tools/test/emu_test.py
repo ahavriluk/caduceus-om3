@@ -850,6 +850,18 @@ def ck_line(mem, card, matches, on_builtin, with_values):
 
 
 TESTS = {
+    'video-sharpening-diagnostic-menu': [
+        Boot(f's1 wait wait {VS_TOGGLE} {VS_CHECK_OFF} s1 wait wait poweroff',
+             expect=[
+                 r'^VIDEO SHARPENING \(s2\): menu 1; ready [0-9A-F]{8}; samples 0; eligible 0; zeroed 0; rejected 0; invalid record 0; stock 0$',
+                 r'^VS classes \(0/10/20/30/40/other\): 0/0/0/0/0/0$',
+             ]),
+        Boot(f's1 wait wait {VS_CHECK_OFF} poweroff', photo_switch=PHOTO_SWITCH_VIDEO, expect=[
+            r'^VIDEO SHARPENING \(s2\): menu 1; ready [0-9A-F]{8}; samples 0; eligible 0; zeroed 0; rejected 0; invalid record 0; stock 0$',
+        ]),
+        Boot('s1 wait wait expect:mem:{vs_diag}+4=00000000 poweroff',
+             photo_switch=PHOTO_SWITCH_VIDEO, card={'DEBUG.TXT': None}, no_log=True),
+    ],
     'video-sharpening-menu-kept-globally': [
         Boot(f's1 wait wait {VS_CHECK_STOCK} {VS_TOGGLE} {VS_CHECK_OFF} poweroff'),
         Boot(f'wait wait {VS_CHECK_OFF} s1 wait wait {VS_CHECK_OFF} poweroff',
@@ -2138,6 +2150,12 @@ def run_videosharp(emu, build, out, card0):
         return VIDEOSHARP, [f'missing sharpening implementation: {sorted(missing)}']
     word = lambda value: (value & 0xffffffff).to_bytes(4, 'little').hex()
     short = lambda value: (value & 0xffff).to_bytes(2, 'little').hex()
+    def record(off):
+        data = bytearray(40)
+        struct.pack_into('<IHH', data, 0, 0x49334d4f, 1, 40)
+        struct.pack_into('<I', data, 36, off)
+        struct.pack_into('<I', data, 8, zlib.crc32(data[12:]))
+        return data.hex()
     flags = (0x30, 0x130, 0x35, 0x40, 0x1000, 0x1040, 0x20)
     main = (build / 'main.bin').read_bytes()
     hook = main[0x60513db7 - fwbuild.P.BASE:0x60513db7 - fwbuild.P.BASE + 6].hex()
@@ -2146,7 +2164,7 @@ def run_videosharp(emu, build, out, card0):
     keep = {'d2': '0x12345678', 'd3': '0x23456789', 'a2': '0x3456789a', 'a3': '0x456789ab'}
     for flag in flags:
         for table in range(3):
-            for sharp in (0, -7):
+            for sharp in (0, -7, 2):
                 for off in (0, 1, 2):
                     name = f'{flag:x}-table{table}-sharp{sharp}-off{off}'
                     mem = [
@@ -2161,6 +2179,7 @@ def run_videosharp(emu, build, out, card0):
                         ['B+0x600+1924', f'{int(table == 1):02x}{int(table == 2):02x}'],
                         ['B+0x3fc', 'a5a5a5a5'],
                         [hex(sym['si_ok']), '01'], [hex(sym['si_ram'] + 36), word(off)],
+                        [hex(sym['SI_U']), record(int(off == 1))],
                         [hex(SEC_READY), word(SEC_WITH6)],
                     ]
                     if off == 2:
@@ -2169,22 +2188,30 @@ def run_videosharp(emu, build, out, card0):
                                   'mem': mem, 'regs': {'a0': 'B+0x100', **keep},
                                   'read': [['B+0x300', 256]],
                                   'restore': [[hex(sym['si_ram'] + 36), word(0)], [hex(SEC_READY), word(SEC_OMEMU)],
-                                              ['0x60513db7', hook]]})
+                                              ['0x60513db7', hook], [hex(sym['SI_U']), record(0)]]})
     gate = dict(cases[1], name='section-not-ready')
     gate['mem'] = [[a, word(SEC_NOT6) if a == hex(SEC_READY) else v] for a, v in gate['mem']]
     cases.append(gate)
     template = next(case for case in cases if case['name'] == '30-table1-sharp-7-off0')
     for corrupt in (False, True):
-        record = bytearray(40)
-        struct.pack_into('<IHH', record, 0, 0x49334d4f, 1, 40)
-        struct.pack_into('<I', record, 36, 1)
-        struct.pack_into('<I', record, 8, zlib.crc32(record[12:]))
+        data = bytearray.fromhex(record(1))
         if corrupt:
-            record[36] ^= 2
+            data[36] ^= 2
         case = dict(template, name='bad-record' if corrupt else 'load-at-gain')
         case['mem'] = [[a, '00' if a == hex(sym['si_ok']) else v] for a, v in template['mem']]
-        case['mem'].append([hex(sym['SI_C']), record.hex()])
-        case['restore'] = [*template['restore'], [hex(sym['SI_C']), '00' * 40], [hex(sym['si_ok']), '00']]
+        case['mem'] = [[a, data.hex() if a == hex(sym['SI_U']) else v] for a, v in case['mem']]
+        case['restore'] = [*template['restore'], [hex(sym['si_ok']), '00']]
+        cases.append(case)
+    for published, local in ((1, 0), (0, 1)):
+        base = next(case for case in cases if case['name'] == f'35-table0-sharp2-off{published}')
+        case = dict(base, name=f'published{published}-local{local}')
+        case['mem'] = [[a, word(local) if a == hex(sym['si_ram'] + 36) else v] for a, v in base['mem']]
+        cases.append(case)
+    for off in (0, 1, 2):
+        base = next(case for case in cases if case['name'] == f'35-table0-sharp2-off{off}')
+        case = dict(base, name=f'key2-sharp2-off{off}')
+        case['mem'] = [[a, word(2) if a == 'B+0x130' else short(2) if a == 'B+0x60a' else v]
+                       for a, v in base['mem']]
         cases.append(case)
     for name, mode, value in (('bad-value', 0, 2), ('bad-mode', 4, 0)):
         cases.append({'name': name, 'pc': hex(sym['vs_sv']), 'stop': ['B+7'], 'max': 200,
@@ -2192,7 +2219,29 @@ def run_videosharp(emu, build, out, card0):
                       'mem': [[hex(sym['si_ram']), 'a5' * 40]],
                       'read': [[hex(sym['si_ram']), 40]],
                       'restore': [[hex(sym['si_ram']), '00' * 40], [hex(sym['si_ok']), '00']]})
-    results = run_ncall(emu, build, d, card0, 's1 wait wait ncall', cases)
+    diagnostic = []
+    for name, flag, setting, enabled, busy in (
+        ('diag-off', 0x35, 1, True, False), ('diag-stock', 0x35, 0, True, False),
+        ('diag-invalid', 0x35, 0, True, False), ('diag-rejected', 0x20, 1, True, False),
+        ('diag-disabled', 0x35, 1, False, False), ('diag-busy', 0x35, 1, True, True),
+        ('diag-report', 0x35, 1, True, False),
+    ):
+        base = next(case for case in cases if case['name'] == f'{flag:x}-table0-sharp2-off{setting}')
+        case = dict(base, name=name)
+        state = bytearray(128)
+        struct.pack_into('<II', state, 0, int(busy), int(enabled))
+        case['mem'] = [*base['mem'], [hex(sym['vs_diag'] + 0x40000000), state.hex()]]
+        if name == 'diag-invalid':
+            data = bytearray.fromhex(record(1))
+            data[36] ^= 2
+            case['mem'] = [[a, data.hex() if a == hex(sym['SI_U']) else v] for a, v in case['mem']]
+        case['read'] = [*base['read'], [hex(sym['vs_diag'] + 0x40000000), 128]]
+        case['restore'] = [*base['restore']]
+        if name != 'diag-report':
+            case['restore'].append([hex(sym['vs_diag'] + 0x40000000), '00' * 128])
+        cases.append(case)
+        diagnostic.append((case, flag, setting, enabled, busy))
+    results = run_ncall(emu, build, d, card0, 's1 wait wait ncall s1 wait wait poweroff', cases)
     if isinstance(results, str):
         return VIDEOSHARP, [results]
     errors, nonzero = [], 0
@@ -2212,7 +2261,7 @@ def run_videosharp(emu, build, out, card0):
             errors.append(f"{case['name']}: output guard changed")
     for flag in flags:
         for table in range(3):
-            for sharp in (0, -7):
+            for sharp in (0, -7, 2):
                 prefix = f'{flag:x}-table{table}-sharp{sharp}'
                 stock = bytes.fromhex(results[f'{prefix}-off0']['mem'][0])
                 original = bytes.fromhex(results[f'{prefix}-off2']['mem'][0])
@@ -2240,6 +2289,54 @@ def run_videosharp(emu, build, out, card0):
         errors.append('load-at-gain: the saved setting did not apply without first opening the menu')
     if results['bad-record']['mem'] != results[template['name']]['mem']:
         errors.append('bad-record: a bad settings CRC did not retain Stock sharpening')
+    for published, local in ((1, 0), (0, 1)):
+        want = results[f'35-table0-sharp2-off{published}']['mem']
+        if results[f'published{published}-local{local}']['mem'] != want:
+            errors.append(f'published{published}-local{local}: gain followed the local copy, not the published setting')
+    stock = bytes.fromhex(results['key2-sharp2-off0']['mem'][0])
+    original = bytes.fromhex(results['key2-sharp2-off2']['mem'][0])
+    off = bytes.fromhex(results['key2-sharp2-off1']['mem'][0])
+    expected = bytearray(stock)
+    native_word = struct.unpack_from('<I', stock, 8)[0]
+    struct.pack_into('<I', expected, 8, native_word & ~0x03ff0000)
+    if not native_word & 0x03ff0000 or original != stock or off != expected:
+        errors.append('key2-sharp2: nonzero Stock/original equivalence and Off gain suppression did not hold')
+    for case, flag, setting, enabled, busy in diagnostic:
+        name = case['name']
+        output, state = (bytes.fromhex(value) for value in results[name]['mem'])
+        captured = enabled and not busy
+        eligible = flag == 0x35
+        value = -1 if name == 'diag-invalid' else setting if eligible else -2
+        native = bytes.fromhex(results[f'{flag:x}-table0-sharp2-off0']['mem'][0])
+        gain = struct.unpack_from('<I', native, 8)[0] >> 16 & 1023
+        want = bytearray(native)
+        if eligible and value == 1:
+            struct.pack_into('<I', want, 8, struct.unpack_from('<I', want, 8)[0] & ~0x03ff0000)
+        if output != want:
+            errors.append(f'{name}: diagnostics changed the native gain output')
+        expected = bytearray(128)
+        struct.pack_into('<II', expected, 0, int(busy), int(enabled))
+        if captured:
+            counters = (1, int(eligible), int(eligible and value == 1), int(not eligible),
+                        int(value == -1), int(eligible and value == 0))
+            struct.pack_into('<6I', expected, 8, *counters)
+            struct.pack_into('<IiIIiI', expected, 32, flag, 2, gain,
+                             0 if eligible and value == 1 else gain, value, int(eligible))
+            struct.pack_into('<I', expected, 64 + (flag & 0xf0) // 4, 1)
+            if eligible:
+                expected[92:112] = expected[32:52]
+        if state != expected:
+            errors.append(f'{name}: sampled request/setting/gain summary differs')
+    lines = read_log(emu, d / 'card.omsd', d / 'cadlog.txt')
+    gain = struct.unpack_from('<I', bytes.fromhex(results['35-table0-sharp2-off0']['mem'][0]), 8)[0] >> 16 & 1023
+    required = [
+        r'^VIDEO SHARPENING \(s2\): menu 0; ready [0-9A-F]{8}; samples 1; eligible 1; zeroed 1; rejected 0; invalid record 0; stock 0$',
+        r'^VS classes \(0/10/20/30/40/other\): 0/0/0/1/0/0$',
+        rf'^VS eligible last: flags 00000035; sharp 2; setting 1; gain in/out {gain}/0$',
+    ]
+    for pattern in required:
+        if lines is None or not any(re.search(pattern, line) for line in lines):
+            errors.append(f'diagnostic report missing: {pattern}')
     return VIDEOSHARP, errors
 
 

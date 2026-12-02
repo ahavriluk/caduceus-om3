@@ -12138,6 +12138,7 @@ lg_write:                         /* frame 40: (0) call slot, (4) handle */
  call lg_cmc,[d2,d3,a2,a3],24     /* CUSTOM MODES (the same) */
  call lg_btc,[d2,d3,a2,a3],24     /* BUTTONS AND DIALS (the same) */
  call cr_txt,[d2,d3,a2,a3],24     /* CROP MODES (crop.s) */
+ call vs_text,[d2,d3,a2,a3],152  /* diagnostic alpha: uncached gain samples, outside image processing */
  call lg_evt,[d2,d3,a2,a3],24     /* the last 32 events, newest first */
  mov (lg_cur),a0                  /* camera: fopen "w" does not truncate (dl3, 2026-11-10): always the same length, */
  mov lg_bend,a1                   /* spaces after the text, CR LF last; dl8: only up to where the last report's text */

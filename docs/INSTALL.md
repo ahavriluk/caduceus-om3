@@ -4,8 +4,8 @@
 > This is an unofficial, experimental change to the camera's firmware. You use it at your own risk (see
 > [Safety](../README.md#safety)). Read this page once all the way through before you start.
 
-> **Unofficial video-sharpening alpha.1:** this branch is a camera-unverified test fork. Follow its
-> [test-release instructions](../releases/v0.40.3-video-sharpening-alpha.1/NOTES.md) for the correct download,
+> **Unofficial video-sharpening diagnostic alpha.2:** this branch is a camera-unverified test fork. Follow its
+> [test-release instructions](../releases/v0.40.3-video-sharpening-alpha.2/NOTES.md) for the correct download,
 > version selection, limitations and rollback. The upstream download in step 1 below does **not** contain the
 > sharpening toggle. This branch's launchers select the alpha explicitly rather than offering a default version.
 

@@ -5,6 +5,7 @@ card files it needs, the expected checksums, and short notes. No OM firmware is 
 
 | Version | What's new | Status |
 |---|---|---|
+| [v0.40.3-video-sharpening-alpha.2](v0.40.3-video-sharpening-alpha.2/NOTES.md) | Unofficial diagnostic candidate: published settings read and sampled request/setting/gain summaries | Experimental pre-release; recorded-video behavior unconfirmed |
 | [v0.40.3-video-sharpening-alpha.1](v0.40.3-video-sharpening-alpha.1/NOTES.md) | Unofficial fork: global Video Sharpening Off checkbox for supported video/live-view processing classes | Experimental pre-release; not camera-tested |
 | [v0.40.3](v0.40.3/NOTES.md) | v0.40.2 plus everything from the v0.40.3 test versions: Halation Radius (by fernandezk26) and faster Halation, WB compensation kept apart for films and the camera's own picture modes (#99), playback showing each photo's own film (#93), and fixes for #91, #97 and #101 | Camera-tested (as v0.40.3-beta4) |
 | [v0.40.3-beta4](v0.40.3-beta4/NOTES.md) | Test version: v0.40.3-beta3 with WB compensation kept apart for films and the camera's own picture modes (no half-press needed; the camera's own setting never written by us) | Test version (pre-release), camera-tested |
@@ -47,7 +48,7 @@ card files it needs, the expected checksums, and short notes. No OM firmware is 
 | [v0.17](v0.17/NOTES.md) | Profile names on the Profiles page (`NAMES.BIN`) | Camera-tested |
 | [v0.16](v0.16/NOTES.md) | Profile bank: 5 profiles per COLOR, Profiles dial 0–5 | Camera-tested |
 
-**On this fork's video-sharpening branch, the launchers explicitly select alpha.1.** See its notes above before
+**On this fork's video-sharpening branch, the launchers explicitly select alpha.2.** See its notes above before
 testing; this is not an upstream release. Pass `--release v0.40.3` to make the upstream stable version instead.
 
 On upstream, the launchers (`Make SD card files (Mac).command` / `(Windows).bat`) make the newest version and ask whether you
