@@ -24,7 +24,7 @@ import { rawToRgba } from './rawlook';
 import { isRecipe, lookFromRecipe } from './recipe';
 import {
   BANK_SCHEMA, PHOTO_RE, COLORS, OM3, OM3_NAME_MAX, PER, lookFromPhotoCode, om3NameProblem, blankProfile, defaultBank, emptyBank, fromOldLookLab, parseBank, profilesBin, readProfiles,
-  SHARP, sharpLabel, slowGrain, monoGrain, grainStrength, setGrainStrength, toOm3, validateBank, type Bank, type Fw, FW_NAME, bankMinFw, exportLook, minFw, v28Parts, recipeText,
+  SHARP, sharpLabel, slowGrain, monoGrain, grainStrength, setGrainStrength, toOm3, validateBank, validateProfile, type Bank, type Fw, FW_NAME, bankMinFw, exportLook, minFw, v28Parts, recipeText,
 } from './om3';
 import { namesBin } from './om3names';
 import { SPLIT_COLOURS, SPLIT_STEPS, fromSteps, toSteps, type Split } from './split';
@@ -66,7 +66,16 @@ const STORE_OM3 = 'caduceus.om3.bank.v1';
 const CAM = 'om3' as const;
 const samples = () => OM3_SAMPLES;
 /** The OM-3 look bank: 4 COLORs x 5 numbers, positional like the camera's Film page. */
-const O = { name: 'OM-3 looks', bank: startBank(), k: 0, v: 0 };
+// The extra spot (owner 2026-12-02): one look kept below FILM 1-20 that is not on the camera, so opening a shared look
+// while all 20 are in use replaces none of them. Selected when O.k is SPARE. Kept in this browser (the same for every
+// list), never in the card files or a shared looks link.
+const STORE_SPARE = 'caduceus.om3.spare.v1', SPARE = -1;
+function readSpare(): Look | null {
+  try { const s = localStorage.getItem(STORE_SPARE); return s ? parseLook(JSON.parse(s), 'extra look') : null; } catch { return null; }
+}
+const O = { name: 'OM-3 looks', bank: startBank(), k: 0, v: 0, spare: readSpare() };
+const slotGet = (k: number, v: number): Look | null => (k < 0 ? O.spare : O.bank[k][v]);
+const slotSet = (k: number, v: number, l: Look | null) => { if (k < 0) O.spare = l; else O.bank[k][v] = l; };
 // Saved lists ("playlists"): named copies of all four COLORs' looks, kept in this browser. The list you're on is the
 // one you edit: every change is saved into it. The looks you had before lists existed are the list "Default".
 const STORE_LISTS = 'caduceus.om3.lists.v1', LIST_NAME_MAX = 40;
@@ -124,7 +133,10 @@ const bankSnapshot = () => JSON.stringify({ schema: BANK_SCHEMA, name: O.name, b
 let saveTimer = 0;
 function flush() {
   clearTimeout(saveTimer);
-  try { localStorage.setItem(STORE_OM3, bankSnapshot()); storeLists(); } catch { /* private mode */ }
+  try {
+    localStorage.setItem(STORE_OM3, bankSnapshot()); storeLists();
+    if (O.spare) localStorage.setItem(STORE_SPARE, JSON.stringify(O.spare)); else localStorage.removeItem(STORE_SPARE);
+  } catch { /* private mode */ }
 }
 function persist() { clearTimeout(saveTimer); saveTimer = window.setTimeout(flush, 250); }
 window.addEventListener('pagehide', flush);
@@ -132,7 +144,7 @@ window.addEventListener('pagehide', flush);
 // ---------------------------------------------------------------- undo / redo
 // Every edit calls save(). Continuous edits (slider drags, typing) run inside draft(): they are saved but only become
 // an undo step at the end of the gesture (the input's change event: pointer-up, blur or Enter) via checkpoint().
-const snapshot = () => bankSnapshot();
+const snapshot = () => JSON.stringify({ b: bankSnapshot(), s: O.spare });
 let hist = new History(snapshot(), 200);
 let drafting = false;
 function save() { persist(); if (!drafting) checkpoint(); }
@@ -147,7 +159,10 @@ function step(dir: 'undo' | 'redo') {
   checkpoint();
   const s = dir === 'undo' ? hist.undo() : hist.redo();
   if (s === null) return;
-  O.bank = parseBank(JSON.parse(s), parseLook).bank;
+  const j = JSON.parse(s) as { b: string; s: unknown };
+  O.bank = parseBank(JSON.parse(j.b), parseLook).bank;
+  O.spare = j.s ? parseLook(j.s, 'extra look') : null;
+  if (O.k < 0 && !O.spare) { O.k = 0; O.v = 0; }
   persist(); renderAll(); undoUi();
 }
 const isTextField = (t: EventTarget | null) => t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable) ||
@@ -160,7 +175,7 @@ document.addEventListener('keydown', (e) => {
   else return;
   e.preventDefault();
 });
-const cur = (): Look | undefined => O.bank[O.k][O.v] ?? undefined;
+const cur = (): Look | undefined => slotGet(O.k, O.v) ?? undefined;
 
 // ---------------------------------------------------------------- DOM helpers
 type Attrs = Record<string, unknown>;
@@ -282,6 +297,9 @@ function renderEditor() {
   const l = cur();
   if (!l) { el.replaceChildren(emptySlotPanel()); return; }
   renderOm3Editor(l);
+  if (O.k < 0) el.prepend(h('div', { class: 'spare-note' },
+    h('p', {}, h('b', {}, 'Not on the camera. '), 'This look is in the extra spot: you can try it on your photos, change and share it, but only FILM 1–20 go to the camera.'),
+    h('button', { class: 'primary', onclick: putOnCamera }, 'Put on camera…')));
 }
 
 /** The camera's slider bar: − and + at the ends (one step each, like a dial click) around the slider. */
@@ -1028,7 +1046,7 @@ const needs28 = (what: string) => (om3Fw28() ? null : h('p', { class: 'warn' }, 
 function refreshProblems() {
   const el = document.getElementById('problems');
   const probs = validateBank(O.bank), at = O.k * PER + O.v;
-  if (el) { const mine = probs.filter((p) => p.look === at); el.replaceChildren(...(mine.length ? [h('ul', { class: 'problems' }, ...mine.map((p) => h('li', {}, p.message)))] : [])); }
+  if (el) { const mine = O.k < 0 ? (O.spare ? validateProfile(O.spare) : []) : probs.filter((p) => p.look === at); el.replaceChildren(...(mine.length ? [h('ul', { class: 'problems' }, ...mine.map((p) => h('li', {}, p.message)))] : [])); }
   const bad = new Set(probs.map((p) => p.look));
   document.querySelectorAll('#list li.look').forEach((li) => li.classList.toggle('bad', bad.has(Number((li as HTMLElement).dataset.at))));
 }
@@ -1549,7 +1567,7 @@ const rrName = (n: string) => n.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, ''
 // The OM-3 has no look list: each of COLOR 1-4 holds five numbered looks (the camera's Film page, dial 1-5).
 const OB_PREFIX = 'ob1_', OP_PREFIX = 'op1_';
 const OM3_GH = 'https://github.com/androidfanman/caduceus-om3';
-const at = (k: number, v: number) => `FILM ${k * PER + v + 1}`;   // owner 2026-11-08: one list, FILM 1-20 (COLOR k = (n - 1) / 5 on the card)
+const at = (k: number, v: number) => (k < 0 ? 'the extra spot' : `FILM ${k * PER + v + 1}`);   // owner 2026-11-08: one list, FILM 1-20 (COLOR k = (n - 1) / 5 on the card)
 
 function newBank(kind: 'library' | 'empty') {
   if (!confirm(kind === 'library' ? 'Reset to the 20 films in the standard FILM 1–20 order? Your current films are replaced (Undo brings them back).'
@@ -1563,17 +1581,18 @@ function newBank(kind: 'library' | 'empty') {
 let bankDrag: [number, number] | null = null;
 function swapSlots(a: [number, number], b: [number, number]) {
   if (a[0] === b[0] && a[1] === b[1]) return;
-  const t = O.bank[a[0]][a[1]];
-  O.bank[a[0]][a[1]] = O.bank[b[0]][b[1]];
-  O.bank[b[0]][b[1]] = t;
+  const t = slotGet(a[0], a[1]);
+  slotSet(a[0], a[1], slotGet(b[0], b[1]));
+  slotSet(b[0], b[1], t);
   [O.k, O.v] = b;
+  if (O.k < 0 && !O.spare) { O.k = 0; O.v = 0; }
   save(); renderAll(); focusSel();
 }
 function clearSlot(k: number, v: number) {
-  const l = O.bank[k][v];
+  const l = slotGet(k, v);
   if (!l) return;
-  O.bank[k][v] = null;
-  O.k = k; O.v = v;
+  slotSet(k, v, null);
+  O.k = k < 0 ? 0 : k; O.v = k < 0 ? 0 : v;
   save(); renderAll();
   toast(`Removed "${l.name}" from ${at(k, v)} (Undo brings it back)`);
 }
@@ -1659,11 +1678,45 @@ function renderBank() {
         h('button', { class: 'icon danger', title: 'Remove (leaves the number empty)', 'aria-label': 'Remove', disabled: !l, onclick: (e: Event) => { e.stopPropagation(); clearSlot(k, v); } }, '×')));
       return li;
     })));
+  const sp = O.spare;
+  const spare = sp ? [
+    h('div', { class: 'list-head spare-head' }, h('span', {}, 'Not on the camera'), h('span', { class: 'count' }, 'extra spot')),
+    h('ol', { class: 'looks bank spare' }, h('li', {
+      class: `look spare${O.k < 0 ? ' sel' : ''}`, 'data-at': String(SPARE * PER), draggable: 'true', tabindex: 0,
+      onclick: () => { O.k = SPARE; O.v = 0; renderAll(); },
+      onkeydown: (e: KeyboardEvent) => { if (e.key === 'Delete' || e.key === 'Backspace') { clearSlot(SPARE, 0); e.preventDefault(); } },
+      ondragstart: (e: DragEvent) => { bankDrag = [SPARE, 0]; e.dataTransfer?.setData('text/plain', `${SPARE},0`); },
+      ondragover: (e: DragEvent) => { e.preventDefault(); },
+      ondrop: (e: DragEvent) => { e.preventDefault(); if (bankDrag) swapSlots(bankDrag, [SPARE, 0]); bankDrag = null; },
+    },
+    h('span', { class: 'grip', 'aria-hidden': 'true' }, '⋮⋮'),
+    h('span', { class: 'idx' }, '+'),
+    h('span', { class: 'nm' }, sp.name || '(no name)'),
+    h('span'),
+    h('span', { class: 'row-btns' },
+      h('button', { class: 'icon danger', title: 'Remove the extra look', 'aria-label': 'Remove', onclick: (e: Event) => { e.stopPropagation(); clearSlot(SPARE, 0); } }, '×')))),
+    h('p', { class: 'help' }, 'A look you open while all 20 films are in use waits here, so none is replaced. It isn\'t on the camera until you use Put on camera… (or drag it onto a film); the film it replaces moves here.'),
+  ] : [];
   el.replaceChildren(
     listsBar(),
     h('div', { class: 'list-head' }, h('span', {}, 'Films'), h('span', { class: 'count' }, `${used} / ${N}`)),
     films,
-    h('p', { class: 'help' }, 'The camera lists these as FILM 1–20 in Picture Mode, after COLOR 1–4, in this order. Drag a film to another place, or use ↑ ↓. Empty places are left out of the camera\'s list (the films after them move up a number).'));
+    h('p', { class: 'help' }, 'The camera lists these as FILM 1–20 in Picture Mode, after COLOR 1–4, in this order. Drag a film to another place, or use ↑ ↓. Empty places are left out of the camera\'s list (the films after them move up a number).'),
+    ...spare);
+}
+
+/** Put on camera…: pick which of FILM 1-20 the extra look goes to; the film there (if any) moves to the extra spot. */
+function putOnCamera() {
+  const l = O.spare;
+  if (!l) return;
+  const dlg = modal(`Put "${l.name}" on the camera`, h('div', { class: 'replace-box' },
+    h('p', { class: 'help' }, `Pick the place for "${l.name}". The film there moves to the extra spot, so nothing is lost (Undo also brings it back).`),
+    h('div', { class: 'replace-grid' }, ...O.bank.map((row, k) => h('div', { class: 'replace-col' },
+      ...row.map((x, v) => h('button', { class: 'replace-slot', title: `${at(k, v)}: ${x?.name ?? 'Empty'}`, onclick: () => {
+        dlg.close(); swapSlots([SPARE, 0], [k, v]);
+        toast(`"${l.name}" is now ${at(k, v)}${x ? `; "${x.name}" moved to the extra spot` : ''}`);
+      } }, h('span', { class: 'num' }, String(k * PER + v + 1)), h('span', { class: 'nm' }, x?.name ?? 'Empty')))))),
+    h('div', { class: 'modal-actions' }, h('button', { onclick: () => dlg.close() }, 'Cancel'))));
 }
 
 // ---- Film Rolls (test firmware): the film's roll, its canister on the camera's film selection row and the ISO a roll
@@ -1839,16 +1892,16 @@ function om3FilmPicker(into?: { k: number; v: number }) {
   };
   const target = (): { k: number; v: number } | null => {
     if (into && !O.bank[into.k][into.v]) return into;
-    if (!O.bank[O.k][O.v]) return { k: O.k, v: O.v };
+    if (O.k >= 0 && !O.bank[O.k][O.v]) return { k: O.k, v: O.v };
     for (let k = 0; k < COLORS; k++) { const v = O.bank[k].findIndex((l) => !l); if (v >= 0) return { k, v }; }   // the first empty FILM
     return null;
   };
   type Src = { name: string; make: () => Look };
   const place = (f: Src, t: { k: number; v: number }) => {
-    const old = O.bank[t.k][t.v];
-    O.bank[t.k][t.v] = f.make(); O.k = t.k; O.v = t.v; into = undefined;
+    const old = slotGet(t.k, t.v);
+    slotSet(t.k, t.v, f.make()); O.k = t.k; O.v = t.v; into = undefined;
     save(); renderAll(); drawRows();
-    toast(old ? `${f.name} replaced "${old.name}" as ${at(t.k, t.v)}` : `${f.name} added as ${at(t.k, t.v)}`);
+    toast(old ? `${f.name} replaced "${old.name}" in ${at(t.k, t.v)}` : `${f.name} added as ${at(t.k, t.v)}`);
   };
   // All 20 numbers in use: ask first, then let the user pick which COLOR and number to replace.
   const askReplace = (f: Src) => {
@@ -1863,10 +1916,12 @@ function om3FilmPicker(into?: { k: number; v: number }) {
         h('div', { class: 'modal-actions' }, h('button', { onclick: () => dlg.close() }, 'Cancel')));
     };
     box.replaceChildren(
-      h('p', {}, `All 20 films (FILM 1–20) are in use. Do you want to replace one of them with ${f.name}?`),
+      h('p', {}, `All 20 films (FILM 1–20) are in use. Replace one of them with ${f.name}, or put it in the extra spot (not on the camera) to try it first?`),
+      ...(O.spare ? [h('p', { class: 'help' }, `The extra spot holds "${O.spare.name}" now: it is replaced (Undo brings it back).`)] : []),
       h('div', { class: 'modal-actions' },
-        h('button', { onclick: () => dlg.close() }, 'No'),
-        h('button', { class: 'primary', onclick: choose }, 'Yes, choose a look…')));
+        h('button', { onclick: () => dlg.close() }, 'Cancel'),
+        h('button', { onclick: choose }, 'Replace a film…'),
+        h('button', { class: 'primary', onclick: () => { dlg.close(); place(f, { k: SPARE, v: 0 }); } }, 'Put in the extra spot')));
   };
   const add = (f: Src) => {
     const t = target();
@@ -2184,9 +2239,13 @@ async function om3OnGradeFile(e: Event) {
   if (f) await gradeDialog(f);
 }
 
-/** The first free FILM (the selected one when empty), or null when all 20 are in use. */
+/** The first free FILM (the selected one when empty, then one in the same COLOR), or null when all 20 are in use. */
 function freeFilm(): { k: number; v: number } | null {
-  if (!O.bank[O.k][O.v]) return { k: O.k, v: O.v };
+  if (O.k >= 0) {
+    if (!O.bank[O.k][O.v]) return { k: O.k, v: O.v };
+    const free = O.bank[O.k].findIndex((x) => !x);
+    if (free >= 0) return { k: O.k, v: free };
+  }
   const any = O.bank.flat().findIndex((x) => !x);
   return any >= 0 ? { k: Math.floor(any / PER), v: any % PER } : null;
 }
@@ -2265,12 +2324,7 @@ async function gradeDialog(f: File) {
     const t = freeFilm();
     look.name = (nameIn.value.trim() || name).slice(0, OM3_NAME_MAX);
     const np = om3NameProblem(look.name); if (np) { toast(np, 'err'); return; }
-    let k: number, v: number;
-    if (t) ({ k, v } = t);
-    else { if (!confirm(`All 20 looks are in use. Replace ${at(O.k, O.v)} ("${O.bank[O.k][O.v]!.name}") with "${look.name}"?`)) return; k = O.k; v = O.v; }
-    O.bank[k][v] = look; O.k = k; O.v = v;
-    save(); renderAll(); dlg.close();
-    toast(`Added "${look.name}" as ${at(k, v)}`);
+    dlg.close(); putLook(look, t, '');
   } }, 'Add as a film');
   body.replaceChildren(
     ...warn,
@@ -2282,22 +2336,19 @@ async function gradeDialog(f: File) {
     h('div', { class: 'modal-actions' }, h('button', { onclick: () => dlg.close() }, 'Cancel'), add));
 }
 
-/** Put a look in the first free place (the selected one when it is empty), or ask to replace the selected one when
- *  all 20 are in use. */
-function placeLook(c: { look: Look; changed: string[]; dropped: string[] }): boolean {
-  let k = O.k, v = O.v;
-  if (O.bank[k][v]) {
-    const free = O.bank[k].findIndex((x) => !x);
-    if (free >= 0) v = free;
-    else {
-      const any = O.bank.flat().findIndex((x) => !x);
-      if (any >= 0) { k = Math.floor(any / PER); v = any % PER; }
-      else if (!confirm(`All 20 looks are in use. Replace ${at(O.k, O.v)} ("${O.bank[k][v]!.name}") with "${c.look.name}"?`)) return false;
-    }
-  }
-  O.bank[k][v] = c.look; O.k = k; O.v = v;
+/** Put a look in the first free FILM, or in the extra spot (not on the camera) when all 20 are in use: opening a look
+ *  never replaces one of your films (owner 2026-12-02). */
+function putLook(look: Look, t: { k: number; v: number } | null, more: string) {
+  const old = t ? null : O.spare;
+  const [k, v] = t ? [t.k, t.v] : [SPARE, 0];
+  slotSet(k, v, look); O.k = k; O.v = v;
   save(); renderAll();
-  toast(`Added "${c.look.name}" as ${at(k, v)}${om3Changes(c)}${minFw(c.look) > 20 ? ` · needs Caduceus v${FW_NAME[minFw(c.look)]} or later` : ''}`);
+  if (!t) document.querySelector('#list li.look.spare')?.scrollIntoView({ block: 'nearest' });
+  toast(t ? `Added "${look.name}" as ${at(k, v)}${more}`
+    : `All 20 films are in use, so "${look.name}" opened in the extra spot (not on the camera)${old ? `, replacing "${old.name}" there (Undo brings it back)` : ''}. Put on camera… swaps it in${more}`);
+}
+function placeLook(c: { look: Look; changed: string[]; dropped: string[] }): boolean {
+  putLook(c.look, freeFilm(), `${om3Changes(c)}${minFw(c.look) > 20 ? ` · needs Caduceus v${FW_NAME[minFw(c.look)]} or later` : ''}`);
   return true;
 }
 async function om3ImportCode(t: string, fromLink: boolean): Promise<boolean> {
