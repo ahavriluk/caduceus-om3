@@ -2552,7 +2552,7 @@ function om3ExportDialog() {
       })()),
     rollRow,
     h('div', { class: 'ex-row' },
-      h('div', {}, h('b', {}, 'Save to the SD card'), h('p', { class: 'help' }, 'Pick the card (or its OM3MOD folder): writes OM3MOD/LOOKS.BIN and NAMES.BIN, and for v0.28 or later CURVES.BIN (from v0.30 the camera reads each film\'s RGB curves and colour mix from it; from v0.41-beta6 also its Film Grain, Grain Size and Halation Radius). Up to v0.28 this replaces the looks on the card, including ones made on the camera: Open… the card\'s LOOKS.BIN first to keep those. From v0.29 the camera keeps its own films and changes in its memory and takes this file only if it never had these films. Chrome / Edge.')),
+      h('div', {}, h('b', {}, 'Save to the SD card'), h('p', { class: 'help' }, 'Pick the card (or its OM3MOD folder): writes OM3MOD/LOOKS.BIN and NAMES.BIN, and for v0.28 or later CURVES.BIN (from v0.30 the camera reads each film\'s RGB curves and colour mix from it; from v0.41-beta6 also its Film Grain, Grain Size and Halation Radius). Up to v0.28 this replaces the looks on the card, including ones made on the camera: Open… the card\'s LOOKS.BIN first to keep those. From v0.29 the camera keeps its own films and changes in its memory and takes these films only when they differ from its own (up to v0.41-beta6: only a set it never had). Chrome / Edge.')),
       toCard),
     h('div', { class: 'ex-row' },
       h('div', {}, h('b', {}, 'Card folder (.zip)'), h('p', { class: 'help' }, 'OM3MOD/LOOKS.BIN, OM3MOD/NAMES.BIN, OM3MOD/CURVES.BIN (v0.28 or later) and the looks file. Unzip at the card root (never into DCOLYMP/).')),
@@ -2576,7 +2576,7 @@ function om3ExportDialog() {
     h('div', { class: 'ex-row' },
       h('div', {}, h('b', {}, 'Capture One styles (.costyle)'), h('p', { class: 'help' }, 'Every look as a Capture One style in a zip (unzip, then Styles › Import), for raw files. Without the per-colour changes. Approximate.')),
       h('button', { disabled: !looks.length, onclick: () => download(`${fname}-captureone.zip`, c1All(), 'application/zip') }, `All ${looks.length} (.zip)`)),
-    h('p', { class: 'help' }, 'The camera checks every file and ignores one that fails. A new LOOKS.BIN keeps the camera on its current setting until you pick a film. From v0.29 only LOOKS.BIN matters (the rest is built into the firmware), and the camera ignores a set of films it already had: change anything here to make it new.')));
+    h('p', { class: 'help' }, 'The camera checks every file and ignores one that fails. A new LOOKS.BIN keeps the camera on its current setting until you pick a film. From v0.29 the card brings in only the films (LOOKS.BIN, with CURVES.BIN from v0.30); the guide pictures and labels are built into the firmware. The camera takes a card\'s films when they differ from its own. Up to v0.41-beta6 it ignores a set it already had: change anything here to make it new.')));
 }
 
 // ---------------------------------------------------------------- start
