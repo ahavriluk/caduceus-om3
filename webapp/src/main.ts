@@ -10,6 +10,7 @@ import { History } from './history';
 import { fromLibrary, libraryOrigin, resetLook } from './reset';
 import { ASPECTS, cropRect, filmWbKelvin, lastHalation, renderLook } from './preview';
 import { makeZip } from './zip';
+import { ISO_VALUES, applyFilmIsoBin, filmIsoBin, isoName, readFilmIsoBin } from './filmiso';
 import { applyCurvesBin, curvesBin, readCurvesBin } from './curvesbin';
 import { rrpreset } from './rapidraw';
 import { c1Style, lrPreset } from './presetexport';
@@ -24,7 +25,7 @@ import { rawToRgba } from './rawlook';
 import { isRecipe, lookFromRecipe } from './recipe';
 import {
   BANK_SCHEMA, PHOTO_RE, COLORS, OM3, OM3_NAME_MAX, PER, lookFromPhotoCode, om3NameProblem, blankProfile, defaultBank, emptyBank, fromOldLookLab, parseBank, profilesBin, readProfiles,
-  SHARP, sharpLabel, slowGrain, monoGrain, grainStrength, setGrainStrength, toOm3, validateBank, type Bank, type Fw, FW_NAME, bankMinFw, exportLook, minFw, v28Parts, recipeText,
+  SHARP, sharpLabel, slowGrain, monoGrain, grainStrength, setGrainStrength, toOm3, validateBank, validateProfile, type Bank, type Fw, FW_NAME, bankMinFw, exportLook, minFw, v28Parts, recipeText,
 } from './om3';
 import { namesBin } from './om3names';
 import { SPLIT_COLOURS, SPLIT_STEPS, fromSteps, toSteps, type Split } from './split';
@@ -66,7 +67,16 @@ const STORE_OM3 = 'caduceus.om3.bank.v1';
 const CAM = 'om3' as const;
 const samples = () => OM3_SAMPLES;
 /** The OM-3 look bank: 4 COLORs x 5 numbers, positional like the camera's Film page. */
-const O = { name: 'OM-3 looks', bank: startBank(), k: 0, v: 0 };
+// The extra spot (owner 2026-12-02): one look kept below FILM 1-20 that is not on the camera, so opening a shared look
+// while all 20 are in use replaces none of them. Selected when O.k is SPARE. Kept in this browser (the same for every
+// list), never in the card files or a shared looks link.
+const STORE_SPARE = 'caduceus.om3.spare.v1', SPARE = -1;
+function readSpare(): Look | null {
+  try { const s = localStorage.getItem(STORE_SPARE); return s ? parseLook(JSON.parse(s), 'extra look') : null; } catch { return null; }
+}
+const O = { name: 'OM-3 looks', bank: startBank(), k: 0, v: 0, spare: readSpare() };
+const slotGet = (k: number, v: number): Look | null => (k < 0 ? O.spare : O.bank[k][v]);
+const slotSet = (k: number, v: number, l: Look | null) => { if (k < 0) O.spare = l; else O.bank[k][v] = l; };
 // Saved lists ("playlists"): named copies of all four COLORs' looks, kept in this browser. The list you're on is the
 // one you edit: every change is saved into it. The looks you had before lists existed are the list "Default".
 const STORE_LISTS = 'caduceus.om3.lists.v1', LIST_NAME_MAX = 40;
@@ -124,7 +134,10 @@ const bankSnapshot = () => JSON.stringify({ schema: BANK_SCHEMA, name: O.name, b
 let saveTimer = 0;
 function flush() {
   clearTimeout(saveTimer);
-  try { localStorage.setItem(STORE_OM3, bankSnapshot()); storeLists(); } catch { /* private mode */ }
+  try {
+    localStorage.setItem(STORE_OM3, bankSnapshot()); storeLists();
+    if (O.spare) localStorage.setItem(STORE_SPARE, JSON.stringify(O.spare)); else localStorage.removeItem(STORE_SPARE);
+  } catch { /* private mode */ }
 }
 function persist() { clearTimeout(saveTimer); saveTimer = window.setTimeout(flush, 250); }
 window.addEventListener('pagehide', flush);
@@ -132,7 +145,7 @@ window.addEventListener('pagehide', flush);
 // ---------------------------------------------------------------- undo / redo
 // Every edit calls save(). Continuous edits (slider drags, typing) run inside draft(): they are saved but only become
 // an undo step at the end of the gesture (the input's change event: pointer-up, blur or Enter) via checkpoint().
-const snapshot = () => bankSnapshot();
+const snapshot = () => JSON.stringify({ b: bankSnapshot(), s: O.spare });
 let hist = new History(snapshot(), 200);
 let drafting = false;
 function save() { persist(); if (!drafting) checkpoint(); }
@@ -147,7 +160,10 @@ function step(dir: 'undo' | 'redo') {
   checkpoint();
   const s = dir === 'undo' ? hist.undo() : hist.redo();
   if (s === null) return;
-  O.bank = parseBank(JSON.parse(s), parseLook).bank;
+  const j = JSON.parse(s) as { b: string; s: unknown };
+  O.bank = parseBank(JSON.parse(j.b), parseLook).bank;
+  O.spare = j.s ? parseLook(j.s, 'extra look') : null;
+  if (O.k < 0 && !O.spare) { O.k = 0; O.v = 0; }
   persist(); renderAll(); undoUi();
 }
 const isTextField = (t: EventTarget | null) => t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable) ||
@@ -160,7 +176,7 @@ document.addEventListener('keydown', (e) => {
   else return;
   e.preventDefault();
 });
-const cur = (): Look | undefined => O.bank[O.k][O.v] ?? undefined;
+const cur = (): Look | undefined => slotGet(O.k, O.v) ?? undefined;
 
 // ---------------------------------------------------------------- DOM helpers
 type Attrs = Record<string, unknown>;
@@ -282,6 +298,9 @@ function renderEditor() {
   const l = cur();
   if (!l) { el.replaceChildren(emptySlotPanel()); return; }
   renderOm3Editor(l);
+  if (O.k < 0) el.prepend(h('div', { class: 'spare-note' },
+    h('p', {}, h('b', {}, 'Not on the camera. '), 'This look is in the extra spot: you can try it on your photos, change and share it, but only FILM 1–20 go to the camera.'),
+    h('button', { class: 'primary', onclick: putOnCamera }, 'Put on camera…')));
 }
 
 /** The camera's slider bar: − and + at the ends (one step each, like a dial click) around the slider. */
@@ -1006,10 +1025,12 @@ function wbModeRow(l: Look, changed: () => void): HTMLElement {
 /** The firmware chosen under Export › Firmware on the camera (v0.28 or later by default, from the v0.28 release). Settings a firmware can't
  *  take are left out of the preview as they are left out of its LOOKS.BIN: split toning before v0.26; Halation, Tone
  *  Balance, the film's WB mode and Blacks / Whites past ±5 before v0.28 (split toning then in whole v0.26 steps). */
-const FW_VALUES = ['20', '21', '22', '23', '24', '25', '26', '28'];
+const FW_VALUES = ['20', '21', '22', '23', '24', '25', '26', '28', '41', '42'];
 const fwSetting = (): Fw => { try { const s = localStorage.getItem('caduceus.om3.fw'); if (s !== null && FW_VALUES.includes(s)) return Number(s) as Fw; } catch { /* storage blocked */ } return 28; };
 const om3Fw25 = () => fwSetting() >= 25;
 const om3Fw28 = () => fwSetting() >= 28;
+const om3Fw41 = () => fwSetting() >= 41;   // card grain: CURVES.BIN v2 carries Film Grain 1..5, Grain Size and Halation Radius
+const om3Fw42 = () => fwSetting() >= 42;   // Film ISO: FILMISO.BIN with the card files
 function splitPv(l: Look): Look {
   const fw = fwSetting();
   if (fw >= 28) return l;
@@ -1027,7 +1048,7 @@ const needs28 = (what: string) => (om3Fw28() ? null : h('p', { class: 'warn' }, 
 function refreshProblems() {
   const el = document.getElementById('problems');
   const probs = validateBank(O.bank), at = O.k * PER + O.v;
-  if (el) { const mine = probs.filter((p) => p.look === at); el.replaceChildren(...(mine.length ? [h('ul', { class: 'problems' }, ...mine.map((p) => h('li', {}, p.message)))] : [])); }
+  if (el) { const mine = O.k < 0 ? (O.spare ? validateProfile(O.spare) : []) : probs.filter((p) => p.look === at); el.replaceChildren(...(mine.length ? [h('ul', { class: 'problems' }, ...mine.map((p) => h('li', {}, p.message)))] : [])); }
   const bad = new Set(probs.map((p) => p.look));
   document.querySelectorAll('#list li.look').forEach((li) => li.classList.toggle('bad', bad.has(Number((li as HTMLElement).dataset.at))));
 }
@@ -1548,7 +1569,7 @@ const rrName = (n: string) => n.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, ''
 // The OM-3 has no look list: each of COLOR 1-4 holds five numbered looks (the camera's Film page, dial 1-5).
 const OB_PREFIX = 'ob1_', OP_PREFIX = 'op1_';
 const OM3_GH = 'https://github.com/androidfanman/caduceus-om3';
-const at = (k: number, v: number) => `FILM ${k * PER + v + 1}`;   // owner 2026-11-08: one list, FILM 1-20 (COLOR k = (n - 1) / 5 on the card)
+const at = (k: number, v: number) => (k < 0 ? 'the extra spot' : `FILM ${k * PER + v + 1}`);   // owner 2026-11-08: one list, FILM 1-20 (COLOR k = (n - 1) / 5 on the card)
 
 function newBank(kind: 'library' | 'empty') {
   if (!confirm(kind === 'library' ? 'Reset to the 20 films in the standard FILM 1–20 order? Your current films are replaced (Undo brings them back).'
@@ -1562,17 +1583,18 @@ function newBank(kind: 'library' | 'empty') {
 let bankDrag: [number, number] | null = null;
 function swapSlots(a: [number, number], b: [number, number]) {
   if (a[0] === b[0] && a[1] === b[1]) return;
-  const t = O.bank[a[0]][a[1]];
-  O.bank[a[0]][a[1]] = O.bank[b[0]][b[1]];
-  O.bank[b[0]][b[1]] = t;
+  const t = slotGet(a[0], a[1]);
+  slotSet(a[0], a[1], slotGet(b[0], b[1]));
+  slotSet(b[0], b[1], t);
   [O.k, O.v] = b;
+  if (O.k < 0 && !O.spare) { O.k = 0; O.v = 0; }
   save(); renderAll(); focusSel();
 }
 function clearSlot(k: number, v: number) {
-  const l = O.bank[k][v];
+  const l = slotGet(k, v);
   if (!l) return;
-  O.bank[k][v] = null;
-  O.k = k; O.v = v;
+  slotSet(k, v, null);
+  O.k = k < 0 ? 0 : k; O.v = k < 0 ? 0 : v;
   save(); renderAll();
   toast(`Removed "${l.name}" from ${at(k, v)} (Undo brings it back)`);
 }
@@ -1658,11 +1680,45 @@ function renderBank() {
         h('button', { class: 'icon danger', title: 'Remove (leaves the number empty)', 'aria-label': 'Remove', disabled: !l, onclick: (e: Event) => { e.stopPropagation(); clearSlot(k, v); } }, '×')));
       return li;
     })));
+  const sp = O.spare;
+  const spare = sp ? [
+    h('div', { class: 'list-head spare-head' }, h('span', {}, 'Not on the camera'), h('span', { class: 'count' }, 'extra spot')),
+    h('ol', { class: 'looks bank spare' }, h('li', {
+      class: `look spare${O.k < 0 ? ' sel' : ''}`, 'data-at': String(SPARE * PER), draggable: 'true', tabindex: 0,
+      onclick: () => { O.k = SPARE; O.v = 0; renderAll(); },
+      onkeydown: (e: KeyboardEvent) => { if (e.key === 'Delete' || e.key === 'Backspace') { clearSlot(SPARE, 0); e.preventDefault(); } },
+      ondragstart: (e: DragEvent) => { bankDrag = [SPARE, 0]; e.dataTransfer?.setData('text/plain', `${SPARE},0`); },
+      ondragover: (e: DragEvent) => { e.preventDefault(); },
+      ondrop: (e: DragEvent) => { e.preventDefault(); if (bankDrag) swapSlots(bankDrag, [SPARE, 0]); bankDrag = null; },
+    },
+    h('span', { class: 'grip', 'aria-hidden': 'true' }, '⋮⋮'),
+    h('span', { class: 'idx' }, '+'),
+    h('span', { class: 'nm' }, sp.name || '(no name)'),
+    h('span'),
+    h('span', { class: 'row-btns' },
+      h('button', { class: 'icon danger', title: 'Remove the extra look', 'aria-label': 'Remove', onclick: (e: Event) => { e.stopPropagation(); clearSlot(SPARE, 0); } }, '×')))),
+    h('p', { class: 'help' }, 'A look you open while all 20 films are in use waits here, so none is replaced. It isn\'t on the camera until you use Put on camera… (or drag it onto a film); the film it replaces moves here.'),
+  ] : [];
   el.replaceChildren(
     listsBar(),
     h('div', { class: 'list-head' }, h('span', {}, 'Films'), h('span', { class: 'count' }, `${used} / ${N}`)),
     films,
-    h('p', { class: 'help' }, 'The camera lists these as FILM 1–20 in Picture Mode, after COLOR 1–4, in this order. Drag a film to another place, or use ↑ ↓. Empty places are left out of the camera\'s list (the films after them move up a number).'));
+    h('p', { class: 'help' }, 'The camera lists these as FILM 1–20 in Picture Mode, after COLOR 1–4, in this order. Drag a film to another place, or use ↑ ↓. Empty places are left out of the camera\'s list (the films after them move up a number).'),
+    ...spare);
+}
+
+/** Put on camera…: pick which of FILM 1-20 the extra look goes to; the film there (if any) moves to the extra spot. */
+function putOnCamera() {
+  const l = O.spare;
+  if (!l) return;
+  const dlg = modal(`Put "${l.name}" on the camera`, h('div', { class: 'replace-box' },
+    h('p', { class: 'help' }, `Pick the place for "${l.name}". The film there moves to the extra spot, so nothing is lost (Undo also brings it back).`),
+    h('div', { class: 'replace-grid' }, ...O.bank.map((row, k) => h('div', { class: 'replace-col' },
+      ...row.map((x, v) => h('button', { class: 'replace-slot', title: `${at(k, v)}: ${x?.name ?? 'Empty'}`, onclick: () => {
+        dlg.close(); swapSlots([SPARE, 0], [k, v]);
+        toast(`"${l.name}" is now ${at(k, v)}${x ? `; "${x.name}" moved to the extra spot` : ''}`);
+      } }, h('span', { class: 'num' }, String(k * PER + v + 1)), h('span', { class: 'nm' }, x?.name ?? 'Empty')))))),
+    h('div', { class: 'modal-actions' }, h('button', { onclick: () => dlg.close() }, 'Cancel'))));
 }
 
 // ---- Film Rolls (test firmware): the film's roll, its canister on the camera's film selection row and the ISO a roll
@@ -1838,16 +1894,16 @@ function om3FilmPicker(into?: { k: number; v: number }) {
   };
   const target = (): { k: number; v: number } | null => {
     if (into && !O.bank[into.k][into.v]) return into;
-    if (!O.bank[O.k][O.v]) return { k: O.k, v: O.v };
+    if (O.k >= 0 && !O.bank[O.k][O.v]) return { k: O.k, v: O.v };
     for (let k = 0; k < COLORS; k++) { const v = O.bank[k].findIndex((l) => !l); if (v >= 0) return { k, v }; }   // the first empty FILM
     return null;
   };
   type Src = { name: string; make: () => Look };
   const place = (f: Src, t: { k: number; v: number }) => {
-    const old = O.bank[t.k][t.v];
-    O.bank[t.k][t.v] = f.make(); O.k = t.k; O.v = t.v; into = undefined;
+    const old = slotGet(t.k, t.v);
+    slotSet(t.k, t.v, f.make()); O.k = t.k; O.v = t.v; into = undefined;
     save(); renderAll(); drawRows();
-    toast(old ? `${f.name} replaced "${old.name}" as ${at(t.k, t.v)}` : `${f.name} added as ${at(t.k, t.v)}`);
+    toast(old ? `${f.name} replaced "${old.name}" in ${at(t.k, t.v)}` : `${f.name} added as ${at(t.k, t.v)}`);
   };
   // All 20 numbers in use: ask first, then let the user pick which COLOR and number to replace.
   const askReplace = (f: Src) => {
@@ -1862,10 +1918,12 @@ function om3FilmPicker(into?: { k: number; v: number }) {
         h('div', { class: 'modal-actions' }, h('button', { onclick: () => dlg.close() }, 'Cancel')));
     };
     box.replaceChildren(
-      h('p', {}, `All 20 films (FILM 1–20) are in use. Do you want to replace one of them with ${f.name}?`),
+      h('p', {}, `All 20 films (FILM 1–20) are in use. Replace one of them with ${f.name}, or put it in the extra spot (not on the camera) to try it first?`),
+      ...(O.spare ? [h('p', { class: 'help' }, `The extra spot holds "${O.spare.name}" now: it is replaced (Undo brings it back).`)] : []),
       h('div', { class: 'modal-actions' },
-        h('button', { onclick: () => dlg.close() }, 'No'),
-        h('button', { class: 'primary', onclick: choose }, 'Yes, choose a look…')));
+        h('button', { onclick: () => dlg.close() }, 'Cancel'),
+        h('button', { onclick: choose }, 'Replace a film…'),
+        h('button', { class: 'primary', onclick: () => { dlg.close(); place(f, { k: SPARE, v: 0 }); } }, 'Put in the extra spot')));
   };
   const add = (f: Src) => {
     const t = target();
@@ -1936,6 +1994,29 @@ function om3FilmPicker(into?: { k: number; v: number }) {
   modal(into ? `Film sim for ${at(into.k, into.v)}` : 'Film sims', body);
 }
 
+/** Film ISO (firmware v0.41-beta8): the ISO the camera holds while this film is picked, saved as OM3MOD/FILMISO.BIN. */
+function filmIsoRow(l: Look, changed: () => void) {
+  const warn = h('p', { class: 'warn', role: 'status' });
+  const showWarn = () => {
+    warn.hidden = !l.film_iso || om3Fw42();
+    warn.replaceChildren(h('b', {}, 'Needs firmware v0.41-beta8: '), 'the export is set to an older firmware, so the ISO is not saved to the card. Choose "v0.41-beta8 or later" under Export › Firmware on the camera.');
+  };
+  const sel = h('select', {
+    'aria-label': 'Film ISO',
+    onchange: (e: Event) => {
+      const v = Number((e.target as HTMLSelectElement).value);
+      if (v) l.film_iso = v; else delete l.film_iso;
+      showWarn(); changed();
+    },
+  }, h('option', { value: '', selected: !l.film_iso }, 'None (the camera\'s own ISO)'),
+  ...ISO_VALUES.map(([n]) => h('option', { value: String(n), selected: l.film_iso === n }, isoName(n))));
+  showWarn();
+  return h('div', { class: 'field film-iso' },
+    h('label', { class: 'film-iso-row' }, h('span', { class: 'lbl' }, 'Film ISO'), sel),
+    h('span', { class: 'help' }, 'Like a roll of film: while this film is picked, the camera holds this ISO in photos (not video) and gives your own ISO back with a film that has none. Needs Caduceus v0.41-beta8 or later, with its ISOLOCK.BIN in OM3MOD.'),
+    warn);
+}
+
 function renderOm3Editor(l: Look) {
   // v0.21: Grain with Glow / Clarity or an Art Effect takes the camera's slow route: say so next to the Grain setting
   const grainWarn = h('p', { class: 'warn', role: 'status' });
@@ -1975,12 +2056,14 @@ function renderOm3Editor(l: Look) {
           class: 'share-btn', title: film ? `Restore the ${film.name} film sim's values` : orig ? `Restore the built-in "${orig.name}" values (OM-3 version)` : 'Set every value to neutral',
           onclick: () => {
             const r = film ? Object.assign(filmLook(film), { name: l.name }) : toOm3(resetLook(l, LIBRARY, [])).look ?? blankProfile(l.name);
+            if (l.film_iso) r.film_iso = l.film_iso; else delete r.film_iso;   // the film's ISO is not one of its values: kept
             O.bank[k][v] = r; save(); renderAll();
             toast(film ? `"${r.name}" restored to the ${film.name} film sim` : orig ? `"${r.name}" restored to the built-in values` : `"${l.name}" reset to neutral`);
           },
         }, 'Reset look'),
         h('button', { class: 'share-btn', onclick: () => saveFilm(l), title: 'Keep a copy of this look in Film sims › User created, to add it again later' }, 'Save film sim'),
         h('button', { class: 'share-btn', onclick: () => om3ShareProfile(l), title: 'Share this look as a link' }, 'Share'))),
+    filmIsoRow(l, changed),
     h('label', { class: 'field' }, h('span', { class: 'lbl' }, 'Notes'),
       h('textarea', {
         rows: 3, maxlength: 400, placeholder: 'What the look is for…', onchange: checkpoint,
@@ -2057,9 +2140,9 @@ function renderOm3Editor(l: Look) {
           renderEditor(); changed();
         }, [
           'How far the glow reaches around a light: Bloom (the soft halo of v0.40, the default), Tight (close to the light), Medium or Wide (furthest). The glow\'s strength is Halation Effect\'s.',
-          'How to use: pick one. The looks file has no place for the radius, so films start at Bloom on the camera: set Tight, Medium or Wide on the camera\'s Halation Radius row after loading the looks. A photo\'s code carries it, so Open… on a photo or a pasted code brings it back.',
+          'How to use: pick one. With "v0.41-beta6 or later" under Export › Firmware on the camera, CURVES.BIN carries it to the camera. For older firmware the looks file has no place for the radius, so films start at Bloom: set Tight, Medium or Wide on the camera\'s Halation Radius row after loading the looks. A photo\'s code carries it, so Open… on a photo or a pasted code brings it back.',
           fwLine('Firmware v0.40.3', 'needed (Picture Mode › Halation Radius, under Halation Effect).')],
-          rz ? h('p', { class: 'help' }, h('b', {}, 'Set on the camera: '), `the looks file has no place for the radius, so this look starts at Bloom on the camera: set Halation Radius ${['', 'Tight', 'Medium', 'Wide'][rz]} there after loading the looks.`) : null) : null;
+          rz && !om3Fw41() ? h('p', { class: 'help' }, h('b', {}, 'Set on the camera: '), `the looks file has no place for the radius, so this look starts at Bloom on the camera: set Halation Radius ${['', 'Tight', 'Medium', 'Wide'][rz]} there after loading the looks.`) : null) : null;
         return [withHelp(h('div', { class: 'crow' }, h('span', { class: 'cname' }, pmIcon('halo'), 'Halation Effect'), steps(inp), out), 'Halation Effect', [
           'A red-orange glow around bright lights in darker scenes, as on cinema film, 1 to 5. Like the camera, it fades out in bright daylight photos; pick a night photo with lights (Night street, Blue hour) to see it. Works with or without Glow. How far the glow reaches: Halation Radius, under it.',
           'How to use: drag the slider or use − / +; double-click to zero.',
@@ -2070,7 +2153,7 @@ function renderOm3Editor(l: Look) {
         const note = h('p', { class: 'help' });
         const show = () => {
           const st = grainStrength(l), sz = l.grain_size ?? 2;
-          note.hidden = !st || ((st === 2 || st === 3 || st === 5) && sz === 2);
+          note.hidden = !st || ((st === 2 || st === 3 || st === 5) && sz === 2) || om3Fw41();   // card grain: CURVES.BIN v2 carries both
           const saved = [0, 2, 2, 3, 5, 5][st];
           note.replaceChildren(h('b', {}, 'Set on the camera: '), `the looks file keeps grain as 2, 3 or 5 at Medium (Low / Med / High on older firmware), so this look saves as ${saved} Medium. Set ${st !== saved ? `Film Grain ${st}` : ''}${st !== saved && sz !== 2 ? ' and ' : ''}${sz !== 2 ? `Grain Size ${sz === 1 ? 'Fine' : 'Coarse'}` : ''} on the camera after loading the looks.`);
         };
@@ -2080,13 +2163,13 @@ function renderOm3Editor(l: Look) {
           renderEditor(); changed();
         }, [
           'How big the grain is: Fine, Medium or Coarse.',
-          'How to use: pick one. The looks file has no place for the size, so films start at Medium on the camera: set Fine or Coarse on the camera\'s Grain Size row after loading the looks.',
+          'How to use: pick one. With "v0.41-beta6 or later" under Export › Firmware on the camera, CURVES.BIN carries it to the camera. For older firmware the looks file has no place for the size, so films start at Medium: set Fine or Coarse on the camera\'s Grain Size row after loading the looks.',
           fwLine('Firmware v0.40', 'needed.')]);
         show();
         return [withHelp(h('div', { class: 'crow' }, h('span', { class: 'cname' }, 'Film Grain Effect'), steps(inp), out), 'Film Grain Effect', [
           'Colour film grain the camera adds as the photo develops: Off, or 1 (light) to 5 (strong). It is the same in the shadows and the highlights, with a little colour speckle, as on colour film. The preview shows it as the photo looks at this size.',
           'How to use: drag the slider or use − / +; then pick its size on Grain Size.',
-          'The looks file holds 2, 3 or 5 (Low / Med / High on firmware before v0.40); for 1 or 4, set Film Grain on the camera after loading the looks.',
+          'The looks file holds 2, 3 or 5 (Low / Med / High on firmware before v0.40); with "v0.41-beta6 or later" under Export › Firmware on the camera, CURVES.BIN carries 1 and 4 too. For older firmware set 1 or 4 on the camera after loading the looks.',
           fwLine('Firmware v0.40', 'needed for 1 to 5 and the size.')]),
           ...(l.film_grain ? [sizeRow] : []), note];
       })(),
@@ -2140,8 +2223,8 @@ async function om3OnFile(e: Event) {
   input.value = '';
   // Several files at once (the card's LOOKS.BIN with its CURVES.BIN): the looks first, then the curves and mix on them.
   const read = await Promise.all(files.map(async (f) => ({ f, bytes: new Uint8Array(await f.arrayBuffer()) })));
-  const isCurves = (b: Uint8Array) => b.length >= 4 && String.fromCharCode(...b.subarray(0, 4)) === 'OM3K';
-  read.sort((a, b) => Number(isCurves(a.bytes)) - Number(isCurves(b.bytes)));
+  const after = (b: Uint8Array) => (b.length >= 4 && ['OM3K', 'OMPI'].includes(String.fromCharCode(...b.subarray(0, 4))) ? 1 : 0);   // CURVES.BIN, FILMISO.BIN
+  read.sort((a, b) => after(a.bytes) - after(b.bytes));
   for (const { f, bytes } of read) await om3OpenOne(f, bytes);
 }
 async function om3OpenOne(f: File, bytes: Uint8Array) {
@@ -2150,6 +2233,7 @@ async function om3OpenOne(f: File, bytes: Uint8Array) {
   try {
     if (magic === 'OM3P') { const bk = readProfiles(bytes, om3Fw28()); replaceBank(bk, `Opened ${f.name} (${bk.flat().filter(Boolean).length} looks)`); return; }
     if (magic === 'OM3K') { om3OpenCurves(bytes, f.name); return; }
+    if (magic === 'OMPI') { om3OpenFilmIso(bytes, f.name); return; }
     if (magic === 'OM3N') { toast('That is NAMES.BIN (the name pictures). Open LOOKS.BIN instead: it holds the names too.', 'err'); return; }
     if (bytes[0] === 0xff && bytes[1] === 0xd8) {                                  // v0.27: a JPEG from the camera: its om3.1. code
       const txt = new TextDecoder('latin1').decode(bytes.subarray(0, Math.min(bytes.length, 262144)));
@@ -2163,7 +2247,7 @@ async function om3OpenOne(f: File, bytes: Uint8Array) {
     if (isOneLook(j)) { placeLook({ look: parseLook(j, f.name), changed: [], dropped: [] }); return; }
     if (isRecipe(j)) { placeLook({ look: lookFromRecipe(j), changed: [], dropped: [] }); return; }   // a readable recipe with its photo code
     throw new Error('not an OM-3 file');
-  } catch (err) { toast(`Not an OM-3 LOOKS.BIN, CURVES.BIN or looks file: ${(err as Error).message}`, 'err'); }
+  } catch (err) { toast(`Not an OM-3 LOOKS.BIN, CURVES.BIN, FILMISO.BIN or looks file: ${(err as Error).message}`, 'err'); }
 }
 /** One look's JSON (a look as it leaves the tool, schema caduceus-om3-look/N, or the same fields without the schema). */
 const isOneLook = (j: unknown): j is Record<string, unknown> => !!j && typeof j === 'object' && !Array.isArray(j)
@@ -2177,15 +2261,27 @@ function om3OpenCurves(bytes: Uint8Array, name: string) {
   toast(`Curves and colour mix from ${name} on ${matched} of ${looks} looks${matched < looks ? ' (the others were changed since, or come from another set)' : ''}`);
 }
 
+/** FILMISO.BIN (firmware v0.41-beta8): each film's ISO, back on the looks of the LOOKS.BIN it was saved with. */
+function om3OpenFilmIso(bytes: Uint8Array, name: string) {
+  const { matched, looks } = applyFilmIsoBin(O.bank, profilesBin(O.bank, 28), readFilmIsoBin(bytes));
+  if (!matched) { toast(`${name} was saved for other looks: none of these ${looks} matches it. Open the LOOKS.BIN saved with it first, or both together.`, 'err'); return; }
+  save(); renderAll();
+  toast(`Film ISOs from ${name} on ${matched} of ${looks} looks${matched < looks ? ' (the others were changed since, or come from another set)' : ''}`);
+}
+
 async function om3OnGradeFile(e: Event) {
   const f = (e.target as HTMLInputElement).files?.[0];
   (e.target as HTMLInputElement).value = '';
   if (f) await gradeDialog(f);
 }
 
-/** The first free FILM (the selected one when empty), or null when all 20 are in use. */
+/** The first free FILM (the selected one when empty, then one in the same COLOR), or null when all 20 are in use. */
 function freeFilm(): { k: number; v: number } | null {
-  if (!O.bank[O.k][O.v]) return { k: O.k, v: O.v };
+  if (O.k >= 0) {
+    if (!O.bank[O.k][O.v]) return { k: O.k, v: O.v };
+    const free = O.bank[O.k].findIndex((x) => !x);
+    if (free >= 0) return { k: O.k, v: free };
+  }
   const any = O.bank.flat().findIndex((x) => !x);
   return any >= 0 ? { k: Math.floor(any / PER), v: any % PER } : null;
 }
@@ -2264,12 +2360,7 @@ async function gradeDialog(f: File) {
     const t = freeFilm();
     look.name = (nameIn.value.trim() || name).slice(0, OM3_NAME_MAX);
     const np = om3NameProblem(look.name); if (np) { toast(np, 'err'); return; }
-    let k: number, v: number;
-    if (t) ({ k, v } = t);
-    else { if (!confirm(`All 20 looks are in use. Replace ${at(O.k, O.v)} ("${O.bank[O.k][O.v]!.name}") with "${look.name}"?`)) return; k = O.k; v = O.v; }
-    O.bank[k][v] = look; O.k = k; O.v = v;
-    save(); renderAll(); dlg.close();
-    toast(`Added "${look.name}" as ${at(k, v)}`);
+    dlg.close(); putLook(look, t, '');
   } }, 'Add as a film');
   body.replaceChildren(
     ...warn,
@@ -2281,22 +2372,19 @@ async function gradeDialog(f: File) {
     h('div', { class: 'modal-actions' }, h('button', { onclick: () => dlg.close() }, 'Cancel'), add));
 }
 
-/** Put a look in the first free place (the selected one when it is empty), or ask to replace the selected one when
- *  all 20 are in use. */
-function placeLook(c: { look: Look; changed: string[]; dropped: string[] }): boolean {
-  let k = O.k, v = O.v;
-  if (O.bank[k][v]) {
-    const free = O.bank[k].findIndex((x) => !x);
-    if (free >= 0) v = free;
-    else {
-      const any = O.bank.flat().findIndex((x) => !x);
-      if (any >= 0) { k = Math.floor(any / PER); v = any % PER; }
-      else if (!confirm(`All 20 looks are in use. Replace ${at(O.k, O.v)} ("${O.bank[k][v]!.name}") with "${c.look.name}"?`)) return false;
-    }
-  }
-  O.bank[k][v] = c.look; O.k = k; O.v = v;
+/** Put a look in the first free FILM, or in the extra spot (not on the camera) when all 20 are in use: opening a look
+ *  never replaces one of your films (owner 2026-12-02). */
+function putLook(look: Look, t: { k: number; v: number } | null, more: string) {
+  const old = t ? null : O.spare;
+  const [k, v] = t ? [t.k, t.v] : [SPARE, 0];
+  slotSet(k, v, look); O.k = k; O.v = v;
   save(); renderAll();
-  toast(`Added "${c.look.name}" as ${at(k, v)}${om3Changes(c)}${minFw(c.look) > 20 ? ` · needs Caduceus v${FW_NAME[minFw(c.look)]} or later` : ''}`);
+  if (!t) document.querySelector('#list li.look.spare')?.scrollIntoView({ block: 'nearest' });
+  toast(t ? `Added "${look.name}" as ${at(k, v)}${more}`
+    : `All 20 films are in use, so "${look.name}" opened in the extra spot (not on the camera)${old ? `, replacing "${old.name}" there (Undo brings it back)` : ''}. Put on camera… swaps it in${more}`);
+}
+function placeLook(c: { look: Look; changed: string[]; dropped: string[] }): boolean {
+  putLook(c.look, freeFilm(), `${om3Changes(c)}${minFw(c.look) > 20 ? ` · needs Caduceus v${FW_NAME[minFw(c.look)]} or later` : ''}`);
   return true;
 }
 async function om3ImportCode(t: string, fromLink: boolean): Promise<boolean> {
@@ -2383,13 +2471,17 @@ function om3InstallDialog() {
       step('Download Caduceus for OM-3',
         h('p', {}, 'Open the ', link(`${OM3_GH}/releases/latest`, 'latest release'), ', download ', h('b', {}, 'Source code (zip)'), ' and unzip it. There is no firmware file to download: OM\'s licence means you build it yourself from the official firmware.')),
       step('Build',
-        h('p', {}, 'Run ', code('firmware/patch.py'), ' (the guide shows how). It gets OM\'s official firmware, applies the patch, checks every file and writes an ', code('SD card files'), ' folder: copy ', code('DCOLYMP'), ' and ', code('OM3MOD'), ' to the root of the card (from v0.29 only ', code('DCOLYMP'), ': the rest is built into the firmware). Keep ', code('restore/'), ' on your computer.')),
-      step('Your looks: LOOKS.BIN + NAMES.BIN (optional)',
-        h('p', {}, 'Looks can be made on the camera itself (Film page). To use the ones here instead:'),
+        h('p', {}, 'Run ', code('firmware/patch.py'), ' (the guide shows how). It gets OM\'s official firmware, applies the patch, checks every file and writes an ', code('SD card files'), ' folder. Copy its ', code('DCOLYMP'), ' folder to the top of the card (next to ', code('DCIM'), ', not inside it). Keep ', code('restore/'), ' on your computer.')),
+      step('Get the 20 films: LOOKS.BIN + CURVES.BIN',
+        h('p', {}, 'The films are not in the ', code('SD card files'), ' folder. Open the ', link(`${OM3_GH}/releases/latest`, 'latest release'), ' and, under Assets, download ', code('LOOKS.BIN'), ' (the 20 films) and ', code('CURVES.BIN'), ' (their Color Mix and RGB curves). Make a folder ', code('OM3MOD'), ' at the top of the card and put both files in it.'),
+        h('p', {}, h('b', {}, 'Don\'t skip this on a first install:'), ' without ', code('LOOKS.BIN'), ' there are no films in Picture Mode. The camera copies the films into its own memory at the first half-press; later updates need only ', code('DCOLYMP'), '.')),
+      step('Your own looks instead (optional)',
+        h('p', {}, 'Looks can also be made on the camera itself (Film page). To use the ones here instead of the 20 standard films:'),
         h('ol', { class: 'substeps' },
-          h('li', {}, 'Up to v0.28: to keep looks made on the camera, first ', h('b', {}, 'Open…'), ' the card\'s ', code('OM3MOD/LOOKS.BIN'), ' here (', code('PROFILES.BIN'), ' before v0.19). From v0.29 the camera keeps its films and your changes in its own memory: it takes a ', code('LOOKS.BIN'), ' only when it never had that set, and keeps your changes to the films you didn\'t change here.'),
-          h('li', {}, 'Edit, then ', h('b', {}, 'Export'), ' › Save to the SD card (or download the card folder zip).'),
-          h('li', {}, 'Put the card back and half-press once.')),
+          h('li', {}, 'Edit, then ', h('b', {}, 'Export'), ' › Save to the SD card (or download the card folder zip). It writes ', code('LOOKS.BIN'), ', ', code('NAMES.BIN'), ' and ', code('CURVES.BIN'), ' into ', code('OM3MOD'), ': keep the three together.'),
+          h('li', {}, 'Put the card back and half-press once.'),
+          h('li', {}, 'The camera keeps its films and your changes in its own memory. It takes a card\'s films only when they differ from its own (up to v0.41-beta6: only a set it never had). Films that are the same in both keep the changes you made on the camera.'),
+          h('li', {}, 'Still on v0.28 or older: to keep looks made on the camera, first ', h('b', {}, 'Open…'), ' the card\'s ', code('OM3MOD/LOOKS.BIN'), ' here (', code('PROFILES.BIN'), ' before v0.19).')),
         exportBtn),
       step('Flash',
         h('p', {}, 'Put the card in the camera, hold ', h('b', {}, 'OK'), ' and switch on. Wait for the update to finish (blinking LED) and don\'t switch off meanwhile. Then delete ', code('DCOLYMP/E1479999.BIN'), ' from the card.')),
@@ -2433,7 +2525,7 @@ function om3ExportDialog() {
     fw = Number((e.target as HTMLSelectElement).value) as Fw;
     try { localStorage.setItem('caduceus.om3.fw', String(fw)); } catch { /* storage blocked */ }
     renderEditor(); schedulePreview(); wbNote();   // v0.26: split toning shows only with the v0.26 export; v0.28 its settings
-  } }, h('option', { value: '28', selected: fw === 28 }, 'v0.28 or later'), h('option', { value: '26', selected: fw === 26 }, 'v0.26.1 – v0.27.1'), h('option', { value: '25', selected: fw === 25 }, 'v0.26 (split toning)'), h('option', { value: '24', selected: fw === 24 }, 'v0.25'), h('option', { value: '23', selected: fw === 23 }, 'v0.24.1'), h('option', { value: '22', selected: fw === 22 }, 'v0.22'), h('option', { value: '21', selected: fw === 21 }, 'v0.21'), h('option', { value: '20', selected: fw === 20 }, 'v0.20 or older'));
+  } }, h('option', { value: '42', selected: fw === 42 }, 'v0.41-beta8 or later (and each film\'s ISO)'), h('option', { value: '41', selected: fw === 41 }, 'v0.41-beta6 – beta7 (grain and radius in CURVES.BIN)'), h('option', { value: '28', selected: fw === 28 }, 'v0.28 or later'), h('option', { value: '26', selected: fw === 26 }, 'v0.26.1 – v0.27.1'), h('option', { value: '25', selected: fw === 25 }, 'v0.26 (split toning)'), h('option', { value: '24', selected: fw === 24 }, 'v0.25'), h('option', { value: '23', selected: fw === 23 }, 'v0.24.1'), h('option', { value: '22', selected: fw === 22 }, 'v0.22'), h('option', { value: '21', selected: fw === 21 }, 'v0.21'), h('option', { value: '20', selected: fw === 20 }, 'v0.20 or older'));
   const wbBig = O.bank.flat().filter((l) => l?.wb && Math.max(Math.abs(l.wb.a_b), Math.abs(l.wb.g_m)) > 5).map((l) => l!.name);
   const wbBox = h('p', { class: 'warn' });
   const v28 = O.bank.flat().filter((l) => l && v28Parts(l).length).map((l) => `${l!.name} (${v28Parts(l!).join(', ')})`);
@@ -2452,7 +2544,8 @@ function om3ExportDialog() {
   const cardFiles = async () => {
     const lb = looksBin();
     return [{ name: 'LOOKS.BIN', data: lb }, { name: 'NAMES.BIN', data: await namesBin(O.bank) as Uint8Array },
-      ...(fw >= 28 ? [{ name: 'CURVES.BIN', data: curvesBin(lb, O.bank) }] : []), ...rollFiles()];
+      ...(fw >= 28 ? [{ name: 'CURVES.BIN', data: curvesBin(lb, O.bank, fw >= 41) }] : []),
+      ...(fw >= 42 ? [{ name: 'FILMISO.BIN', data: filmIsoBin(lb, O.bank) }] : []), ...rollFiles()];
   };
   const busy = async (b: HTMLButtonElement, f: () => Promise<void>) => { b.disabled = true; try { await f(); } catch (e) { toast((e as Error).message, 'err'); } finally { b.disabled = probs.length > 0; } };
   const looks = O.bank.flat().filter(Boolean) as Look[];
@@ -2480,7 +2573,7 @@ function om3ExportDialog() {
       ? h('div', { class: 'problems-box' }, h('b', {}, `${probs.length} problem(s) to fix first:`), h('ul', { class: 'problems' }, ...probs.slice(0, 12).map((p) => h('li', {}, fmt(p)))))
       : h('p', { class: 'ok' }, `✓ ${n} looks pass the camera's checks (Caduceus for OM-3 v0.19 or later; NR, Glow / Clarity and Art Effects need v0.20, Grain and lens correction v0.21, Sharp v0.22, split toning v0.26, Halation, Tone Balance, the WB mode and Blacks / Whites past ±5 v0.28; the export leaves out what the chosen firmware can't take; on v0.17–v0.18 use the PROFILES.BIN file below).`),
     h('div', { class: 'ex-row' },
-      h('div', {}, h('b', {}, 'Firmware on the camera'), h('p', { class: 'help' }, 'v0.28 adds Halation, Tone Balance, the film\'s WB mode, split toning in half steps and Blacks / Whites to ±7; v0.26 split toning; v0.22 adds Sharp, v0.21 Grain and the lens vignette correction choice to LOOKS.BIN. Older firmware would reject a file with the newer settings, so they are left out for it: for v0.21 the look\'s sharpness goes to the camera\'s Sharpness setting instead (−2 to +2, softer values as −2); for v0.20 and older there is no grain either and every look keeps the camera\'s correction.')),
+      h('div', {}, h('b', {}, 'Firmware on the camera'), h('p', { class: 'help' }, 'v0.41-beta8 adds FILMISO.BIN (each film\'s ISO; the camera needs that release\'s ISOLOCK.BIN in OM3MOD too); v0.41-beta6 Film Grain, Grain Size and Halation Radius in CURVES.BIN; v0.28 adds Halation, Tone Balance, the film\'s WB mode, split toning in half steps and Blacks / Whites to ±7; v0.26 split toning; v0.22 adds Sharp, v0.21 Grain and the lens vignette correction choice to LOOKS.BIN. Older firmware would reject a file with the newer settings, so they are left out for it: for v0.21 the look\'s sharpness goes to the camera\'s Sharpness setting instead (−2 to +2, softer values as −2); for v0.20 and older there is no grain either and every look keeps the camera\'s correction.')),
       fwSel),
     wbBox,
     h('div', { class: 'ex-row' },
@@ -2496,16 +2589,17 @@ function om3ExportDialog() {
       })()),
     rollRow,
     h('div', { class: 'ex-row' },
-      h('div', {}, h('b', {}, 'Save to the SD card'), h('p', { class: 'help' }, 'Pick the card (or its OM3MOD folder): writes OM3MOD/LOOKS.BIN and NAMES.BIN, and for v0.28 or later CURVES.BIN (from v0.30 the camera reads each film\'s RGB curves and colour mix from it). Up to v0.28 this replaces the looks on the card, including ones made on the camera: Open… the card\'s LOOKS.BIN first to keep those. From v0.29 the camera keeps its own films and changes in its memory and takes this file only if it never had these films. Chrome / Edge.')),
+      h('div', {}, h('b', {}, 'Save to the SD card'), h('p', { class: 'help' }, 'Pick the card (or its OM3MOD folder): writes OM3MOD/LOOKS.BIN and NAMES.BIN, and for v0.28 or later CURVES.BIN (from v0.30 the camera reads each film\'s RGB curves and colour mix from it; from v0.41-beta6 also its Film Grain, Grain Size and Halation Radius), and for v0.41-beta8 or later FILMISO.BIN (each film\'s ISO). Up to v0.28 this replaces the looks on the card, including ones made on the camera: Open… the card\'s LOOKS.BIN first to keep those. From v0.29 the camera keeps its own films and changes in its memory and takes these films only when they differ from its own (up to v0.41-beta6: only a set it never had). Chrome / Edge.')),
       toCard),
     h('div', { class: 'ex-row' },
-      h('div', {}, h('b', {}, 'Card folder (.zip)'), h('p', { class: 'help' }, 'OM3MOD/LOOKS.BIN, OM3MOD/NAMES.BIN, OM3MOD/CURVES.BIN (v0.28 or later) and the looks file. Unzip at the card root (never into DCOLYMP/).')),
+      h('div', {}, h('b', {}, 'Card folder (.zip)'), h('p', { class: 'help' }, 'OM3MOD/LOOKS.BIN, OM3MOD/NAMES.BIN, OM3MOD/CURVES.BIN (v0.28 or later), OM3MOD/FILMISO.BIN (v0.41-beta8 or later) and the looks file. Unzip at the card root (never into DCOLYMP/).')),
       zip),
     h('div', { class: 'ex-row' },
-      h('div', {}, h('b', {}, 'Single files'), h('p', { class: 'help' }, 'LOOKS.BIN: the 20 looks. NAMES.BIN: their names as the camera shows them under the wheel ("Empty" for unused numbers). CURVES.BIN (v0.30): each film\'s RGB curves and colour mix, made for this LOOKS.BIN: save them together. To bring a card\'s films back here with their curves and mix, Open… its LOOKS.BIN and CURVES.BIN together. All go in OM3MOD/. Still on firmware v0.17–v0.18? It reads the same looks as PROFILES.BIN.')),
+      h('div', {}, h('b', {}, 'Single files'), h('p', { class: 'help' }, 'LOOKS.BIN: the 20 looks. NAMES.BIN: their names as the camera shows them under the wheel ("Empty" for unused numbers). CURVES.BIN (v0.30): each film\'s RGB curves and colour mix, made for this LOOKS.BIN: save them together. FILMISO.BIN (v0.41-beta8): each film\'s ISO, made for this LOOKS.BIN too. To bring a card\'s films back here with their curves, mix and ISOs, Open… its LOOKS.BIN with CURVES.BIN and FILMISO.BIN together. All go in OM3MOD/. Still on firmware v0.17–v0.18? It reads the same looks as PROFILES.BIN.')),
       h('div', { class: 'ex-btns' },
         h('button', { disabled: probs.length > 0, onclick: () => download('LOOKS.BIN', looksBin()) }, 'LOOKS.BIN'),
-        h('button', { disabled: probs.length > 0 || fw < 28, title: 'Firmware v0.30: the films\' RGB curves and colour mix, for the LOOKS.BIN above', onclick: () => download('CURVES.BIN', curvesBin(looksBin(), O.bank)) }, 'CURVES.BIN'),
+        h('button', { disabled: probs.length > 0 || fw < 28, title: 'Firmware v0.30: the films\' RGB curves and colour mix, for the LOOKS.BIN above', onclick: () => download('CURVES.BIN', curvesBin(looksBin(), O.bank, fw >= 41)) }, 'CURVES.BIN'),
+        h('button', { disabled: probs.length > 0 || fw < 42, title: 'Firmware v0.41-beta8: each film\'s ISO, for the LOOKS.BIN above', onclick: () => download('FILMISO.BIN', filmIsoBin(looksBin(), O.bank)) }, 'FILMISO.BIN'),
         h('button', { disabled: probs.length > 0, title: 'For firmware v0.17–v0.18', onclick: () => download('PROFILES.BIN', profilesBin(O.bank, 20)) }, 'PROFILES.BIN'),
         names)),
     h('div', { class: 'ex-row' },
@@ -2520,7 +2614,7 @@ function om3ExportDialog() {
     h('div', { class: 'ex-row' },
       h('div', {}, h('b', {}, 'Capture One styles (.costyle)'), h('p', { class: 'help' }, 'Every look as a Capture One style in a zip (unzip, then Styles › Import), for raw files. Without the per-colour changes. Approximate.')),
       h('button', { disabled: !looks.length, onclick: () => download(`${fname}-captureone.zip`, c1All(), 'application/zip') }, `All ${looks.length} (.zip)`)),
-    h('p', { class: 'help' }, 'The camera checks every file and ignores one that fails. A new LOOKS.BIN keeps the camera on its current setting until you pick a film. From v0.29 only LOOKS.BIN matters (the rest is built into the firmware), and the camera ignores a set of films it already had: change anything here to make it new.')));
+    h('p', { class: 'help' }, 'The camera checks every file and ignores one that fails. A new LOOKS.BIN keeps the camera on its current setting until you pick a film. From v0.29 the card brings in only the films (LOOKS.BIN, with CURVES.BIN from v0.30); the guide pictures and labels are built into the firmware. The camera takes a card\'s films when they differ from its own. Up to v0.41-beta6 it ignores a set it already had: change anything here to make it new.')));
 }
 
 // ---------------------------------------------------------------- start

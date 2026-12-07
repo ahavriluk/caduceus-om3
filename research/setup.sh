@@ -24,6 +24,8 @@ WORK=${OM3_WORK:-$HOME/om3-work}
 STOCK_SHA=8c133084414533159f587bf46bfb4152714c4074312a47c8d8503e33d605696d
 MAIN_SHA=5e8d376e9111a44ac0352f26030d7c1b17026d42c45f3600cfa02a0e8c5b7d59
 BU_URL=http://archive.ubuntu.com/ubuntu/pool/main/b/binutils/binutils_2.42.orig.tar.xz
+# Pillow draws the firmware's pictures: the version decides the bytes. This is the release author's (Ubuntu 24.04 python3-pil).
+PILLOW_VERSION=10.2.0
 BU_SHA=f6e4d41fd5fc778b06b7891457b3620da5ecea1006c6a4a41ae998109f85a800
 
 mkdir -p "$WORK"
@@ -34,8 +36,18 @@ say "1/6 prerequisites"
 missing=()
 for c in python3 node git make gcc g++ xz curl mcopy; do command -v "$c" >/dev/null || missing+=("$c"); done
 if ((${#missing[@]})); then echo "missing: ${missing[*]} (install them, e.g. apt-get install build-essential nodejs git xz-utils curl mtools)"; exit 1; fi
-python3 -c 'import PIL, numpy, scipy' 2>/dev/null || pip install --quiet --break-system-packages pillow numpy scipy \
-  || pip install --quiet pillow numpy scipy
+VENV=$WORK/venv
+if [ ! -x "$VENV/bin/python" ]; then
+  # Pillow 10.2.0 has prebuilt wheels for Python 3.8 to 3.12 only: pick one of those for the venv.
+  for py in python3 python3.12 python3.11 python3.10; do
+    command -v "$py" >/dev/null && "$py" -c 'import sys; sys.exit(not (3, 8) <= sys.version_info[:2] <= (3, 12))' && break
+    py=
+  done
+  [ -n "$py" ] || { echo "need Python 3.8 to 3.12 for Pillow $PILLOW_VERSION (brew install python@3.12)"; exit 1; }
+  "$py" -m venv "$VENV"
+fi
+export PATH="$VENV/bin:$PATH"
+python3 -c 'import PIL, numpy, scipy' 2>/dev/null || python3 -m pip install --quiet "pillow==$PILLOW_VERSION" numpy scipy
 echo "python $(python3 -V 2>&1 | cut -d' ' -f2), node $(node --version)"
 
 say "2/6 toolchain (binutils 2.42 for mn10300-elf)"
@@ -50,8 +62,8 @@ else
   mkdir -p build && cd build
   [ -f Makefile ] || ../binutils-2.42/configure --target=mn10300-elf --prefix="$WORK/toolchain/install" --disable-nls \
     --disable-werror --disable-gdb --disable-sim --disable-gprof --disable-gold --disable-libctf --disable-gprofng \
-    --disable-shared >configure.log 2>&1
-  make -j"$(nproc)" MAKEINFO=true all-gas all-ld all-binutils >make.log 2>&1 || { echo "build failed: see $TC/make.log"; exit 1; }
+    --disable-shared $([ "$(uname)" = Darwin ] && echo --with-system-zlib) >configure.log 2>&1
+  make -j"$(nproc 2>/dev/null || sysctl -n hw.ncpu)" MAKEINFO=true all-gas all-ld all-binutils >make.log 2>&1 || { echo "build failed: see $TC/make.log"; exit 1; }
   echo "built: $TC"
 fi
 
@@ -138,7 +150,7 @@ print(max((d for d in pathlib.Path(sys.argv[1]).iterdir() if d.name.startswith('
 " "$REPO/releases")
 want=$(grep 'DCOLYMP/E1479999.BIN' "$latest/SHA256SUMS" | cut -d' ' -f1)
 if [ "$got" = "$want" ]; then echo "this checkout rebuilds $(basename "$latest") byte for byte ($got)"
-else echo "built $got; $(basename "$latest") is $want (expected if this branch changes the firmware)"; fi
+else echo "built $got; $(basename "$latest") is $want (differs when this branch changes the firmware, or when this machine's fonts or Pillow differ from the release author's: the release check is patch.py --release, static:release-rebuild)"; fi
 rm -f "$OUT/E1479999.BIN"      # keep main.bin and the card files for the emulator; the package is 240 MB
 
 # an emulator SD card: blank, formatted by the firmware, then this build's OM3MOD card files
@@ -155,6 +167,7 @@ echo "emulator card: $CARD (OM3MOD/GUIDES.BIN and LABELS.BIN of this build)"
 cat >"$WORK/env.sh" <<EOF
 # Caduceus for OM-3 workspace (made by research/setup.sh)
 export OM3_REPO="$REPO" OM3_WORK="$WORK" OM3_STOCK="$STOCK" OM3_MAIN="$MAIN"
+export PATH="$VENV/bin:\$PATH"
 export OM3_TOOLCHAIN="$TC" OBJDUMP="$TC/binutils/objdump" OM3_EMU="$EMU/emu" OM_EMU_MODEL=E147 OM3_CARD="$CARD"
 EOF
 say "ready"

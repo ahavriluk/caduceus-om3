@@ -69,7 +69,9 @@ About 15 minutes. **[Step-by-step install guide](https://androidfanman.github.io
 4. **Copy** the `DCOLYMP` folder to the top of the SD card.
 5. **Add the films.** Download `LOOKS.BIN` and `CURVES.BIN` from the
    [latest release](https://github.com/androidfanman/caduceus-om3/releases/latest). Put both in a folder named `OM3MOD`
-   on the card. Updating from v0.30 or later? Your films stay in the camera, so skip this step.
+   on the card. **Don't skip this on a first install:** the films are not in the `DCOLYMP` folder, and without
+   `LOOKS.BIN` there are no films in Picture Mode. Updating from v0.30 or later? Your films stay in the camera, so skip
+   this step.
 6. **Update the camera.** With the camera off, **hold OK** and switch on. A steady light means the camera is writing.
    That takes up to about five minutes, so don't touch anything. A blinking light means it is done.
 
@@ -182,6 +184,9 @@ stop a camera from starting.
 - `firmware/frames.py`: the white Frame layers (our own JPEGs, written into the resource component).
 - `firmware/build.py`: builds the update file from source. It needs binutils built for `--target=mn10300-elf`.
   Run `python3 firmware/build.py --stock OLY_E_147_1100_0000_0000.BIN --toolchain BINUTILS_BUILD --out NEW_DIR`.
+  Easier with `make`: once, `make setup-manual STOCK=/path/to/OLY_E_147_1100_0000_0000.BIN` sets up the firmware
+  workspace (`research/setup.sh`, which builds the mn10300-elf binutils). Then `make build-firmware` and `make test`.
+  `make` alone lists all targets.
 - `firmware/patch.py` and `releases/vX/patch.json`: the user-side patcher (pure Python) and each release's prebuilt
   patch. A patch holds only the bytes this project writes.
 - `card/`: makers for `GUIDES.BIN` (page labels), `LABELS.BIN` (Extras labels), `LOOKS.BIN` (films), and `CURVES.BIN`
@@ -199,7 +204,7 @@ stop a camera from starting.
   shown on the [roadmap page](https://androidfanman.github.io/caduceus-om3/pages/roadmap/).
 - `pages/`: the guide pages on GitHub Pages, with shared style in `pages/site/`. They show `docs/INSTALL.md`,
   `docs/USING.md`, `docs/FAQ.md`, `ROADMAP.md`, and `CHANGELOG.md`, so edit those files, not the pages.
-- [CLAUDE.md](CLAUDE.md): working rules for AI-assisted sessions on this repo, useful for any contributor.
+- [AGENTS.md](AGENTS.md): working rules for AI-assisted sessions on this repo, useful for any contributor.
 
 ## Credits
 

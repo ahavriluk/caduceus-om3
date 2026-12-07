@@ -1,6 +1,7 @@
 import { parseSplit, type Split } from './split';
 import { parseRoll, type Roll } from './roll';
 import { parseCurves, parseMix, type RgbCurves } from './curves';
+import { isFilmIso } from './filmiso';
 // Pack model (schema "caduceus-pack/1") and its structural parsing. The value vocabulary is the one of the repo's
 // library/bundle JSON (bundles/*.json, patches/bundles/build.py) so packs read naturally next to the Python tools.
 
@@ -82,10 +83,11 @@ export interface Look {
   tone_balance?: number;       // OM-3 v0.28: Tone Balance -5..5 (- the shadow tint reaches further, + the highlight tint; absent = 0)
   halation?: number;           // OM-3 v0.28: Halation 1..5 (absent = off)
   border?: number;             // OM-3 v0.40: Border -5..5 (1..5 white, -1..-5 black; absent = none), LOOKS.BIN +48
-  grain_size?: number;         // OM-3 v0.40: Grain Size 1 Fine, 3 Coarse (absent = 2 Medium); not in any card file: set on the camera
-  grain_strength?: number;     // OM-3 v0.40: Film Grain 1 or 4 (absent = film_grain's 2 / 3 / 5); not in any card file: set on the camera
-  halation_radius?: number;    // OM-3 v0.40.3: Halation Radius 1 Tight, 2 Medium, 3 Wide (absent = 0 Bloom); not in any card file: set on the camera; photo code byte 63 bits 2..3
+  grain_size?: number;         // OM-3 v0.40: Grain Size 1 Fine, 3 Coarse (absent = 2 Medium); card files: CURVES.BIN v2 (firmware v0.41-b6), else set on the camera
+  grain_strength?: number;     // OM-3 v0.40: Film Grain 1 or 4 (absent = film_grain's 2 / 3 / 5); card files: CURVES.BIN v2 (firmware v0.41-b6), else set on the camera
+  halation_radius?: number;    // OM-3 v0.40.3: Halation Radius 1 Tight, 2 Medium, 3 Wide (absent = 0 Bloom); card files: CURVES.BIN v2 (firmware v0.41-b6), else set on the camera; photo code byte 63 bits 2..3
   film_wb?: FilmWb;            // OM-3 v0.28: the WB the camera switches to with this film (absent = Auto)
+  film_iso?: number;           // OM-3 v0.41-b8 Film ISO: the ISO the camera holds while this film is picked (80 / 100 = L80 / L100, 200..102400; absent = none); card file FILMISO.BIN (filmiso.ts)
   rgb?: RgbCurves;             // OM-3 RGB curves (feature/rgb-curves): R / G / B, 5 points each, -7..7 (absent = flat); preview only, not in LOOKS.BIN yet
   mix?: number[];              // OM-3 colour mix (feature/rgb-curves): hue, strength for R, G, B, -7..7 (absent = none); preview only, not in LOOKS.BIN yet
   roll?: Partial<Roll>;        // Film Rolls (test firmware): the canister's name, the roll ISO and colour the user set (absent fields: rollshelf.ts defaults); OM3MOD/FILMROLL/ROLLART.BIN
@@ -196,6 +198,7 @@ export function parseLook(v: unknown, what = 'look'): Look {
     ...(v.grain_strength === 1 || v.grain_strength === 4 ? { grain_strength: v.grain_strength } : {}),
     ...(v.halation_radius === 1 || v.halation_radius === 2 || v.halation_radius === 3 ? { halation_radius: v.halation_radius } : {}),
     ...(parseFilmWb(v.film_wb) ? { film_wb: parseFilmWb(v.film_wb) } : {}),
+    ...(isFilmIso(v.film_iso) ? { film_iso: v.film_iso } : {}),
     ...(parseCurves(v.rgb) ? { rgb: parseCurves(v.rgb) } : {}),
     ...(parseMix(v.mix) ? { mix: parseMix(v.mix) } : {}),
     ...(parseRoll(v.roll) ? { roll: parseRoll(v.roll) } : {}),
