@@ -10,7 +10,7 @@ set "PYZIP=%TEMP%\om3-python-portable.zip"
 where py >nul 2>nul && (py -3 -c "import sys" >nul 2>nul && (py -3 firmware\patch.py --release v0.40.3-video-sharpening-alpha.2 %* & goto :done))
 if not exist "%PYDIR%\python.exe" (
   echo Downloading Python ^(about 10 MB, one time^)...
-  powershell -NoProfile -Command "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; Invoke-WebRequest '%PYURL%' -OutFile '%PYZIP%'; if ((Get-FileHash '%PYZIP%' -Algorithm SHA256).Hash -ne '%PYSHA%') { throw 'the download is damaged (checksum)' }; Expand-Archive '%PYZIP%' -DestinationPath '%PYDIR%' -Force"
+  powershell -NoProfile -Command "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; Invoke-WebRequest '%PYURL%' -OutFile '%PYZIP%'; $hash=certutil.exe -hashfile '%PYZIP%' SHA256; if ($LASTEXITCODE -ne 0 -or -not ($hash -match '^%PYSHA%$')) { throw 'the download is damaged (checksum)' }; New-Item -ItemType Directory -Path '%PYDIR%' -Force | Out-Null; tar.exe -xf '%PYZIP%' -C '%PYDIR%'; if ($LASTEXITCODE -ne 0) { throw 'could not extract Python; install Python from python.org' }"
   if errorlevel 1 (
     echo.
     echo Stopped: could not get Python. Check the internet connection and try again,

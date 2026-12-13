@@ -878,7 +878,9 @@ SI_HIDE_MODE = ('menu wait left wait left wait down wait ok wait down wait right
 SI_MASK1 = 'expect:mem:6295c70c=01000000'
 SI_MODE_ON, SI_MODE_OFF = 'expect:pxdiff:48,575,300,450', 'expect:pxsame:48,575,300,450'
 SI_MODE_ON_VIDEO = 'expect:pxdiff:62,574,300,450'
-VS_MENU = ('menu wait left wait left wait down wait ok wait down wait right wait' + ' down wait' * 22)
+# Select the tab explicitly: a video restart can leave a different remembered menu page.
+VS_MENU = ('menu wait tap:590:30 wait tap:630:125 wait down wait ok wait down wait right wait' +
+           ' down wait' * 22)
 VS_CHECK_OFF = 'expect:mem:6295c724=01000000'
 VS_CHECK_STOCK = 'expect:mem:6295c724=00000000'
 VS_TOGGLE = f'{VS_MENU} ok wait menu wait menu wait menu wait'

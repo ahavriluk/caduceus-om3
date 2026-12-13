@@ -24,8 +24,13 @@ this synchronized source by default. `main` is not changed by this sync.
   settings snapshot and diagnostic report. Parent now fills `.ext15`; place the fork's section-6 helper/data and
   rebuilt Information-page lists in the free, checked `.ext11` reserve. No loader-end or capacity-limit expansion.
 - Merge upstream regression runners with the fork's native gain/menu tests; do not replace either registry.
+  The updated emulator remembers a different menu location after video. The persistence test now selects the
+  Custom tab explicitly before Information 1; an exact three-boot replay showed the old key sequence reaching
+  Operations > Lock rather than the sharpening checkbox. No value/persistence assertion was removed.
 - Use parent's portable-Python launchers with the fork's explicit alpha.2 selection. The Windows bootstrap
-  uses standard download/hash/extract cmdlets without an execution-policy bypass.
+  uses the download cmdlet with native `certutil.exe` hashing and `tar.exe` extraction, without an
+  execution-policy bypass. The archive module and Windows PowerShell 5's hash module failed under
+  Constrained Language Mode in the local checks.
 - Parent retired `research/NOTES.md`; this entry preserves the fork record below. The original full entries
   remain in the alpha.2 source history at commit `9effe209`.
 
@@ -55,3 +60,19 @@ this synchronized source by default. `main` is not changed by this sync.
 Original implementation details and the exact six-byte anchor are in
 [alpha.2's archived notebook](https://github.com/ahavriluk/caduceus-om3/blob/9effe209cd82ca3d88fad67e316d1f3c0b887885/research/NOTES.md).
 The tester thread is [fork Discussion #2](https://github.com/ahavriluk/caduceus-om3/discussions/2).
+
+### Source-sync validation
+
+- Merged firmware builds inside the existing limits: `.ext1` 1720/1744 B, `.ext11` 37504/65536 B,
+  `.ext12` 128656/131072 B and `.ext15` 139232/139264 B. No capacity assertion was weakened.
+- All 28 selected integration checks pass across the initial 27 green cases and the corrected two-menu-test
+  rerun. They cover native gain/diagnostics/title routing, four-boot persistence, screen-info's separate movie
+  time, Peaking, Channel Swap, stock video behaviour, boot/films, debug writer and static/patch audits.
+  The published v0.41.1 flashed and SD releases rebuild byte for byte. This is not a new full emulator-suite pass.
+- The 23 PR-gate/provenance unit tests pass. LookLab: 213 passed, 3 skipped; production typecheck/build passes.
+  No generated site files were rewritten by this sync.
+- Windows PowerShell 5 download/native SHA-256/native ZIP extraction operations pass in Constrained Language Mode
+  without a policy bypass. Both shell launchers pass syntax checks. The Windows launcher reproduces the immutable
+  published alpha.2 package; parent's new output layout puts version/restore in sibling `Keep on your computer`.
+- These are build/emulator/package checks, not new camera evidence. No physical card copy, flashing, new release,
+  upstream push or rewrite of an existing release tag is performed.
