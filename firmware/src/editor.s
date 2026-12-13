@@ -12263,6 +12263,8 @@ lg_write:                         /* frame 40: (0) call slot, (4) handle */
  mov lg_bend,a0
  mov a0,(lg_lim)
  call lg_sum,[d2,d3,a2,a3],24     /* the build, SUMMARY */
+ call vd_text,[d2,d3,a2,a3],24    /* earlier dispatcher samples have priority over the event history */
+ call vs_text,[d2,d3,a2,a3],152
  call lg_stc,[d2,d3,a2,a3],24     /* START-UP (kept text while its inputs are the same) */
  call lg_now,[d2,d3,a2,a3],24     /* NOW (ours) */
  call lg_cnow,[d2,d3,a2,a3],24    /* CAMERA */
@@ -12270,7 +12272,6 @@ lg_write:                         /* frame 40: (0) call slot, (4) handle */
  call lg_cmc,[d2,d3,a2,a3],24     /* CUSTOM MODES (the same) */
  call lg_btc,[d2,d3,a2,a3],24     /* BUTTONS AND DIALS (the same) */
  call cr_txt,[d2,d3,a2,a3],24     /* CROP MODES (crop.s) */
- call vs_text,[d2,d3,a2,a3],152  /* diagnostic alpha: uncached gain samples, outside image processing */
  call lg_evt,[d2,d3,a2,a3],24     /* the last 32 events, newest first */
  mov (lg_cur),a0                  /* camera: fopen "w" does not truncate (dl3, 2026-11-10): always the same length, */
  mov lg_bend,a1                   /* spaces after the text, CR LF last; dl8: only up to where the last report's text */
@@ -25060,6 +25061,7 @@ bb_l:
  .include "hradius.s"             /* Halation Radius: Tight / Medium / Wide beside Bloom (ext14) */
  .include "hrrow.s"               /* Halation Radius: its row on COLOR 1-4 (ext14) */
  .include "videosharp.s"
+ .include "dispatchtrace.s"
  .include "frcard.s"              /* Film Rolls on the card: the loader and the stubs (ext4, ext15) */
  .include "isocard.s"             /* Film ISO: CODE.BIN's loader and stubs, the no-card-file fallback (ext11, ext12) */
  .include "filmsfile.s"           /* FILMS.BIN, the films' card files in one (ext12) */

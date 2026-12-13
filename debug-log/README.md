@@ -1,5 +1,11 @@
 # Sending a debug log
 
+**Local dispatcher-trace alpha.3 kit:** its patcher includes `OM3MOD/DEBUG.TXT` automatically. Start with the
+[complete tester procedure](../releases/v0.41.1-video-trace-alpha.3/TESTING.txt).
+The new `VIDEO DISPATCH (s3)` section includes startup input samples even when the narrow gain hook was bypassed.
+These describe the unchanged native switch's input/decoded route, not proven encoded recording frames.
+Removing the marker stops files after a power cycle; the in-memory dispatcher observer remains in this test build.
+
 **This fork's diagnostic alpha.2:** follow the [Stock / Off / Stock recording procedure](../releases/v0.40.3-video-sharpening-alpha.2/NOTES.md#controlled-recording-test).
 Its `VIDEO SHARPENING (s2)` lines report sampled helper calls, classes, settings and native/output gains. Sampling
 starts at the first DEBUG.TXT report and runs in memory only; the ordinary background writer saves the summary after

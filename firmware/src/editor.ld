@@ -58,6 +58,7 @@ SECTIONS {
   .hook_nr2     0x603e7891 : { *(.hook_nr2) }
   .hook_sh      0x603e767f : { *(.hook_sh) }
   .hook_vs      0x60513db7 : { *(.hook_vs) }
+  .hook_vd      0x60513115 : { *(.hook_vd) }
   .hook_cl      0x604955f1 : { *(.hook_cl) }
   .hook_rng     0x611d1041 : { *(.hook_rng) }
   .hook_dot     0x611d10fb : { *(.hook_dot) }
@@ -109,6 +110,7 @@ SECTIONS {
   .ext16        0x60a8f800 : { *(.ext16) }   /* #104 framing-lines-3: section 4's gap, GX5-proven (camera 2026-11-27); build.py raises s4's end word */
 }
 color_builder = 0x60518381;
+vd_back       = 0x6051311c;   /* dispatcher entry after the seven replayed bytes */
 PA_START      = 0x6108dcc7;   /* peaking from the menu, "stays on" (peakhooks.s): the GUI's MF Assist start (d0 kind) */
 PA_END        = 0x6108dda6;   /* ... its end */
 PA_DMODE      = 0x61087e84;   /* ... the display mode read */

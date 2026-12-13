@@ -8,6 +8,7 @@ What changed in each version of Caduceus for OM-3, newest first. To install or u
 
 | Version | Released | What's new |
 |---|---|---|
+| [v0.41.1-video-trace-alpha.3](releases/v0.41.1-video-trace-alpha.3/NOTES.md) | Local test kit (2026-12-13) | Earlier dispatcher/startup metadata, route coverage diagnostics and automatic debug-marker setup; not a video fix |
 | [v0.40.3-video-sharpening-alpha.2](#v0403-video-sharpening-alpha2-unofficial-diagnostic-version) | 2026-12-01 (unofficial diagnostic version) | Corrected published settings read; native request/setting/gain summaries; recorded-video result unconfirmed |
 | [v0.40.3-video-sharpening-alpha.1](#v0403-video-sharpening-alpha1-unofficial-test-version) | 2026-12-01 (unofficial test version) | Fork-only global Video Sharpening Off checkbox; emulator-tested, not camera-tested |
 | [v0.41.1](#v0411) | 2026-12-12 | The Fn lever's Drive and Subject Detection kept for each custom mode (#144); also as a new **SD card release** (only a small loader flashed, Caduceus read from the card) |

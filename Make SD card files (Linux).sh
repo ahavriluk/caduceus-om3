@@ -1,5 +1,5 @@
 #!/bin/bash
-# Fork launcher: makes published video-sharpening alpha.2, not this unreleased branch build, from OM's
+# Fork diagnostic test kit: video-trace alpha.3, not a confirmed video sharpening fix, from OM's
 # official OM-3 firmware 1.1. Uses the system's Python 3 when it has one; otherwise downloads a portable Python.
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(dirname "$SELF")"
@@ -55,5 +55,5 @@ PY="$(real_python)" || PY="$(portable_python)" || {
   echo "Stopped: could not get Python. Install python3 with your system's package manager and run this again."
   pause; exit 1
 }
-"$PY" firmware/patch.py --release v0.40.3-video-sharpening-alpha.2 "$@"
+"$PY" firmware/patch.py --release v0.41.1-video-trace-alpha.3 "$@"
 pause

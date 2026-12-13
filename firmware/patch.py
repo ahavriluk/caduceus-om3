@@ -455,6 +455,16 @@ def offer_card(out, card_arg):
         print(f'Copied DCOLYMP and OM3MOD to {card} and checked every file. Eject the card properly before taking it out.')
 
 
+def release_card_files(rdir, patch):
+    files = sorted(f.name for f in rdir.glob('*.BIN'))
+    if patch.get('debug_log') is True:
+        for name in ('DEBUG.TXT', 'TESTING.txt'):
+            if not (rdir / name).is_file():
+                raise Refuse(f'this diagnostic package is incomplete: missing {name}. Extract the whole test ZIP again.')
+        files.append('DEBUG.TXT')
+    return files
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--stock', help=f'the official {STOCK_NAME}')
@@ -502,6 +512,7 @@ def main():
     sd = sd if a.sd else None
     print(f'{patch["name"]} ({patch["version"]})' + (', SD card build' if sd else ''))
     try:
+        cards = release_card_files(rdir, patch)
         if a.stock:
             raw = Path(a.stock).read_bytes()
         elif a.download:
@@ -530,7 +541,6 @@ def main():
         print('Stopped:', e)
         return 1
     out = Path(a.out)
-    cards = sorted(f.name for f in rdir.glob('*.BIN'))
     keep = out.parent / KEEP_DIR
     for d in (out / 'DCOLYMP', keep / 'restore') + ((out / 'OM3MOD',) if cards else ()):
         d.mkdir(parents=True, exist_ok=True)
@@ -543,7 +553,9 @@ def main():
         (out / 'OM3MOD' / 'CORE.BIN').write_bytes(core)
         (out / 'OM3MOD' / 'CADUCEUS.BIN').write_bytes(cad)
         (out / 'OM3MOD' / 'SDFULL.BIN').write_bytes(sdc_full_text())
-    (out / 'README.txt').write_text(CARD_README_SD if sd else CARD_README)
+    diagnostic = patch.get('debug_log') is True
+    (out / 'README.txt').write_text((rdir / 'TESTING.txt').read_text() if diagnostic else
+                                  CARD_README_SD if sd else CARD_README)
     (keep / 'README.txt').write_text(KEEP_README)
     (keep / 'VERSION.txt').write_text(f'{patch["name"]} {patch["version"]}' + (' (SD card build)' if sd else '') + '\n')
     print(f'Done ({patch["version"]}): {out}')
@@ -551,6 +563,8 @@ def main():
     print('  Then hold OK while turning the camera on. There is nothing else to download.')
     print(f'  Not for the card: {keep}')
     print('  Keep that folder on your computer. It holds the official firmware, to go back to stock.')
+    if diagnostic:
+        print('  Diagnostic test only: OM3MOD/DEBUG.TXT is included. Read README.txt before installing or testing.')
     offer_card(out, a.card)
     return 0
 

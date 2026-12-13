@@ -1,5 +1,9 @@
 {
  "hooks": {
+  "hook_vd": {
+   "addr": "0x60513115",
+   "len": 7
+  },
   "hook_ag": {
    "addr": "0x610833b3",
    "len": 5

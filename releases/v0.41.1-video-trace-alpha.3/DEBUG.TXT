@@ -1,0 +1,10 @@
+Caduceus OM-3 diagnostic video-trace alpha.3: logging switch.
+
+The test-kit patcher copies this file to OM3MOD/DEBUG.TXT automatically.
+Leave it on the card during the test. The camera reads this marker; it
+does not create it. Half-press and release the shutter, then wait about
+five seconds. The output is OM3MOD/CADLOG.TXT. Read TESTING.txt first.
+
+Removing this marker and power-cycling stops log files. The diagnostic
+dispatcher observer remains in memory until a non-test firmware replaces
+this build. Do not use this diagnostic firmware for important shoots.

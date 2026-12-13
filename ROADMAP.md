@@ -1,7 +1,7 @@
 # Roadmap
 
-> **This fork:** [Video Sharpening Off diagnostic alpha.2](releases/v0.40.3-video-sharpening-alpha.2/NOTES.md) is an
-> experimental, camera-unverified pre-release. The upstream photo-only roadmap below is otherwise unchanged.
+> **This fork:** [Dispatcher-trace alpha.3](releases/v0.41.1-video-trace-alpha.3/NOTES.md) is a local, camera-unverified
+> diagnostic test kit, not a confirmed sharpening fix or public release. The upstream photo-only roadmap below is otherwise unchanged.
 
 **[See this roadmap as a page, with the GitHub issues](https://androidfanman.github.io/caduceus-om3/pages/roadmap/)** (it reads this file).
 

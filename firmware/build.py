@@ -60,6 +60,7 @@ HOOKS = {'.hook_color': (0x60518615, bytes.fromhex('cd6cfdf060')),
          '.hook_nr2': (0x603e7891, bytes.fromhex('ddefbac7ffc00c')),
          '.hook_sh': (0x603e767f, bytes.fromhex('dd01bdc7ffc00c')),   # v0.22 Sharp: capture Sharpness read (key 0x8119)
          '.hook_vs': (0x60513db7, bytes.fromhex('f87404dff058')),      # final YC gain store and return; preserves saved stills
+         '.hook_vd': (0x60513115, bytes.fromhex('9252f006f84110')),    # native dispatcher entry, before kind/format routing
          '.hook_cl': (0x604955f1, bytes.fromhex('dd48790900a00c')),
          '.hook_rng': (0x611d1041, bytes.fromhex('dd29599bff0004' '8007' 'ca16')),   # v0.23: the Sharpness slider bar's ends
          '.hook_dot': (0x611d10fb, bytes.fromhex('5c08' 'f1d9' 'fb019b00')),

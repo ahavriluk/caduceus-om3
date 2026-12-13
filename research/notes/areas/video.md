@@ -11,6 +11,7 @@ Off remains unconfirmed. A movie started from the photo switch position also loo
 for a reason not known.
 
 ## Now
+- Local dispatcher-trace alpha.3 observes kind/format/flags before route selection and includes pre-log samples; it is a diagnostic kit, not a confirmed video fix (emulator, [tester kit](../2026-12-13-video-dispatcher-tester-kit.md)).
 - This fork's source sync retains the diagnostic sharpening experiment; alpha.1 and alpha.2 both received no-effect camera reports, so neither is a proven recorded-video Off fix (record, [fork sync](../2026-12-13-fork-video-sharpening-upstream-sync.md)).
 - In video and S&Q, nothing puts films back at the first half-press. Fixed in VF1 and VF2 (camera-tested, [video freeze](../2026-11-15-video-freeze-at-the-first-half-press-in-video.md)).
 - `rc_go` does no film work while `ss_photo` is 0. A dial turn or Recall made in video is done at the next photo look (emulator, [video freeze](../2026-11-15-video-freeze-at-the-first-half-press-in-video.md)).
@@ -25,6 +26,7 @@ for a reason not known.
 ## Code and addresses
 | What | Where | Status | Entry |
 |---|---|---|---|
+| Earlier diagnostic-only dispatcher observer | dispatchtrace.s, hook `0x60513115`, resume `0x6051311c` | emulator; decoded route is not encoded-frame identity | [tester kit](../2026-12-13-video-dispatcher-tester-kit.md) |
 | Fork global sharpening hook and published-settings reader | videosharp.s, hook `0x60513db7`; setting `0x7d60` | emulator only; video result unconfirmed | [fork sync](../2026-12-13-fork-video-sharpening-upstream-sync.md) |
 | `ss_post` leaves nothing for `rc_put` in video and S&Q | firmware/src/editor.s | camera-tested | [video freeze](../2026-11-15-video-freeze-at-the-first-half-press-in-video.md) |
 | `ss_mvp`, the video branches of `ss_pre`, `ss_post` and `ss_phv` | removed | camera-tested | [video freeze](../2026-11-15-video-freeze-at-the-first-half-press-in-video.md) |
@@ -43,6 +45,7 @@ for a reason not known.
 - The Glow gate has no om-emu test, because the live view request path is camera-only ([#68](../2026-11-16-68-our-looks-for-photos-only-video-and-s-q.md)).
 
 ## Open
+- Capture real startup/recording dispatcher metadata with alpha.3 and compare it with the local native route/write trace; a missing gain-hook hit alone cannot identify the active route (emulator, [tester kit](../2026-12-13-video-dispatcher-tester-kit.md)).
 - Obtain a real alpha.2 CADLOG after enabling DEBUG.TXT, distinguish hook/gate/setting/other-stage causes, and verify recorded output; no synthetic native-call result substitutes for this (record, [fork sync](../2026-12-13-fork-video-sharpening-upstream-sync.md)).
 - Why a movie started from the photo position gets no look is not known. The camera may change the mode code while recording, or the frames may not reach `st_run` / `s_lv6` as a COLOR job. That is a guess, and no recording flag is needed for now ([#68](../2026-11-16-68-our-looks-for-photos-only-video-and-s-q.md)).
 - B reads code 0 on the camera and 62 in om-emu, so om-emu would count B as video in `mx_photo` (analysis, [#68](../2026-11-16-68-our-looks-for-photos-only-video-and-s-q.md)).
@@ -52,3 +55,4 @@ for a reason not known.
 - `2026-11-16` #68: split toning, curves and Glow no longer reach video or S&Q. Camera-tested on `feature/dial-label-per-page` ([#68](../2026-11-16-68-our-looks-for-photos-only-video-and-s-q.md)).
 - `2026-11-17` v0.30.4 test 5 camera check: the movie clip shows no split toning, curve or Glow, the S&Q clip is stock ([#72](../2026-11-16-72-scrolling-the-films-in-the-picture-mode.md)).
 - `2026-12-13` Preserve the fork's prior experiments and negative camera feedback while merging v0.41.1 source; no new camera release ([fork sync](../2026-12-13-fork-video-sharpening-upstream-sync.md)).
+- `2026-12-13` Prepare local earlier-dispatch diagnostics, automatic debug-marker delivery and controlled tester instructions ([tester kit](../2026-12-13-video-dispatcher-tester-kit.md)).

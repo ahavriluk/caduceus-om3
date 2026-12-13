@@ -1,11 +1,10 @@
 <h1 align="center">Caduceus for OM-3</h1>
 
-> **Unofficial diagnostic test fork:** [alpha.2](https://github.com/ahavriluk/caduceus-om3/releases/tag/v0.40.3-video-sharpening-alpha.2)
-> corrects a settings read and adds native gain diagnostics. **Recorded-video behavior is unconfirmed.**
-> Alpha.1 showed no recorded-video effect in a tester's Natural/+2 case; this is not a claim that it is fixed.
-> Start with the [alpha.2 test instructions, log collection and rollback](releases/v0.40.3-video-sharpening-alpha.2/NOTES.md).
-> This branch's source is synchronized with upstream v0.41.1; it is not a new tested camera release.
-> Its launchers still select the published alpha.2, not a build of this working branch.
+> **Unofficial local diagnostic kit: video-trace alpha.3.** This is **not a confirmed video sharpening fix**.
+> Alpha.1 / alpha.2 received no-effect recording reports. This candidate observes the earlier native dispatcher,
+> includes startup samples, and automatically includes the debug marker in generated card files.
+> Read [TESTING.txt: safety, installation, logs and rollback](releases/v0.41.1-video-trace-alpha.3/TESTING.txt).
+> The launchers select this local candidate explicitly. Nothing here establishes camera safety or recorded-video Off.
 
 <p align="center"><strong>Film looks and a color editor, built into the OM SYSTEM OM-3.</strong></p>
 
@@ -23,7 +22,7 @@
 </p>
 
 <p align="center">
-  Upstream stable base: <b>v0.41.1</b> (2026-12-12); fork source: <b>unreleased diagnostic sync</b>
+  Upstream stable base: <b>v0.41.1</b> (2026-12-12); local diagnostic kit: <b>video-trace alpha.3</b>
 </p>
 
 ## What it does

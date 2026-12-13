@@ -12,6 +12,7 @@ import patch as P                                   # firmware/patch.py: parse/d
 import frames
 
 ap = argparse.ArgumentParser()
+ap.add_argument('--debug-log', action='store_true', help='include the release diagnostic marker and TESTING.txt instructions')
 for k in ('stock', 'build', 'version', 'description', 'out'):
     ap.add_argument('--' + k, required=True)
 a = ap.parse_args()
@@ -45,5 +46,7 @@ out = dict(format='om3-patch-2', name='Caduceus for OM-3', version=a.version, de
                        note='white Frame layers: rebuilt by patch.py (frames.py), window edges measured from the stock masks'),
            card_files=[n for n in ('GUIDES.BIN', 'LABELS.BIN', 'TONES.BIN', 'ISOLOCK.BIN', 'CODE.BIN') if (Path(a.build) / n).is_file()],   # TONES.BIN: v0.26; ISOLOCK.BIN, CODE.BIN (v0.41): Film ISO's card code
            runs=runs)
+if a.debug_log:
+    out['debug_log'] = True
 Path(a.out).write_text(json.dumps(out, indent=0))
 print(a.out, len(runs), 'runs', out['changed_bytes'], 'bytes changed')

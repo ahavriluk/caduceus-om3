@@ -4091,6 +4091,114 @@ def run_video_titles(emu, build, out, card0):
     return name, errors
 
 
+def run_video_dispatch(emu, build, out, card0):
+    name = 'video-dispatch-observes-bypasses-before-first-log'
+    d = out / name
+    d.mkdir(parents=True, exist_ok=True)
+    sym = elf_symbols(build / 'p.elf')
+    if not {'vd_enter', 'vd_state', 'VD_SIZE', 'VD_N'} <= sym.keys():
+        return name, ['missing earlier-dispatch diagnostics']
+    word = lambda value: struct.pack('<I', value & 0xffffffff).hex()
+    short = lambda value: struct.pack('<H', value).hex()
+    record = bytearray(40)
+    struct.pack_into('<IHH', record, 0, 0x49334d4f, 1, 40)
+    struct.pack_into('<I', record, 36, 1)
+    struct.pack_into('<I', record, 8, zlib.crc32(record[12:]))
+    site = 0x60513115
+    main = (build / 'main.bin').read_bytes()
+    hook = main[site - fwbuild.P.BASE:site - fwbuild.P.BASE + 7].hex()
+    original = fwbuild.HOOKS['.hook_vd'][1].hex()
+    routes = [(0, 0x0400, 0x60519e3c), (0, 0x0800, 0x60519e63), (0, 0, 0),
+              (15, 0x0800, 0x60519e63), (3, 0x0c02, 0x60519e87),
+              (3, 0x0c04, 0x60519ea5), (3, 0x1000, 0x60519ef9),
+              (4, 0x0800, 0x60519f17), (10, 0x0800, 0x60519f6b), (7, 0x0800, 0)]
+    cases, expectations = [], {}
+    for kind, form, route in routes:
+        for control in (False, True):
+            label = f'kind{kind}-format{form:x}-{"original" if control else "trace"}'
+            mem = [
+                ['B', 'dd'], ['B+1', f'={site:#x}-B'], ['B+5', '2008'],
+                ['B+0x100', '00' * 256], ['B+0x300', '00' * 256], ['B+0x600', '00' * 0x2000],
+                ['B+0x104', '=B+0x600'], ['B+0x10c', '=B+0x300'], ['B+0x130', word(2)],
+                ['B+0x308', word(0x00731234)], ['B+0x60e', short(0x35)],
+                ['B+0x610', f'{kind:02x}'], ['B+0x624', short(form)], ['B+0x600+1724', '02'],
+                [hex(sym['SI_U']), record.hex()], [hex(SEC_READY), word(SEC_WITH6)],
+                [hex(sym['vd_state'] + 0x40000000), '00' * sym['VD_SIZE']],
+            ]
+            if control:
+                mem.append([hex(site), original])
+            cases.append({'name': label, 'pc': 'B', 'max': 10000,
+                          'stop': [hex(route)] if route else ['B+7'],
+                          'regs': {'a0': 'B+0x100', 'd1': '0x12345678', 'd2': '0x23456789',
+                                   'd3': '0x3456789a', 'a2': '0x456789ab', 'a3': '0x56789abc'},
+                          'mem': mem, 'read': [[hex(sym['vd_state'] + 0x40000000), sym['VD_SIZE']],
+                                               ['B+0x300', 256]],
+                          'restore': [[hex(site), hook], [hex(SEC_READY), word(SEC_OMEMU)],
+                                      [hex(sym['vd_state'] + 0x40000000), '00' * sym['VD_SIZE']]]})
+            expectations[label] = (kind, form, route, control)
+    base = cases[0]
+    for label, ready, busy in (('not-ready', SEC_NOT6, False), ('capture-busy', SEC_WITH6, True)):
+        case = dict(base, name=label)
+        state = bytearray(sym['VD_SIZE'])
+        struct.pack_into('<I', state, 0, int(busy))
+        case['mem'] = [[a, word(ready) if a == hex(SEC_READY) else
+                        state.hex() if a == hex(sym['vd_state'] + 0x40000000) else value]
+                       for a, value in base['mem']]
+        cases.append(case)
+    full = bytearray(sym['VD_SIZE'])
+    struct.pack_into('<I', full, 20, sym['VD_N'])
+    for i in range(sym['VD_N']):
+        struct.pack_into('<II', full, 64 + 40 * i, 1, 100 + i)
+    full_case = dict(base, name='table-full')
+    full_case['mem'] = [[a, full.hex() if a == hex(sym['vd_state'] + 0x40000000) else value]
+                        for a, value in base['mem']]
+    cases.append(full_case)
+    report_case = dict(cases[2], name='report-after-bypass', restore=[])
+    cases.append(report_case)
+    results = run_ncall(emu, build, d, card0, 'ncall s1 wait wait s1 wait wait poweroff', cases)
+    if isinstance(results, str):
+        return name, [results]
+    errors = []
+    for label, (kind, form, route, control) in expectations.items():
+        result = results[label]
+        if result['steps'] >= 10000:
+            errors.append(f'{label}: did not reach native destination')
+            continue
+        if control:
+            continue
+        expected = bytearray(sym['VD_SIZE'])
+        fields = (kind, form if kind in (0, 15, 3) else 0xffffffff, 0x35, 2,
+                  2 if kind in (0, 15) else -128, 1, 0x00731234 if kind in (0, 15, 3, 4, 10) else 0xffffffff, route)
+        struct.pack_into('<5I', expected, 4, 1, 1, 0, 0, 1)
+        struct.pack_into('<4IiIII', expected, 24, *fields)
+        struct.pack_into('<I4IiIII', expected, 64, 1, *fields)
+        if bytes.fromhex(result['mem'][0]) != expected:
+            errors.append(f'{label}: earlier kind/format/setting/route sample differs')
+        stock = results[label.replace('-trace', '-original')]
+        for reg in ('d0', 'd1', 'd2', 'd3', 'a0', 'a1', 'a2', 'a3', 'sp', 'mdr', 'pc'):
+            if result['regs'][reg] != stock['regs'][reg]:
+                errors.append(f'{label}: observer changed native {reg} at the selected handler')
+        if result['mem'][1] != stock['mem'][1]:
+            errors.append(f'{label}: observer changed the processing output')
+    for label, busy in (('not-ready', False), ('capture-busy', True)):
+        state = bytearray(sym['VD_SIZE'])
+        struct.pack_into('<I', state, 0, int(busy))
+        if results[label]['steps'] >= 10000 or results[label]['mem'][0] != state.hex() or results[label]['mem'][1] != results[cases[1]['name']]['mem'][1]:
+            errors.append(f'{label}: observed too early, waited, or changed output')
+    struct.pack_into('<3I', full, 4, 1, 1, 1)
+    struct.pack_into('<4IiIII', full, 24, 0, 0x0400, 0x35, 2, 2, 1, 0x00731234, 0x60519e3c)
+    if results['table-full']['steps'] >= 10000 or results['table-full']['mem'][0] != full.hex():
+        errors.append('table-full: bounded table did not count overflow and preserve its last sample')
+    lines = read_log(emu, d / 'card.omsd', d / 'cadlog.txt')
+    for pattern in (
+        r'^VIDEO DISPATCH \(s3\): samples 1; before first report 1; table overflow 0; earlier reports [01]; prior report samples [01]$',
+        r'^VD row n=1 kind 0; format 00000800; flags 00000035; key 00000002; sharp 2; setting 1; incoming O8 00731234; route 60519E63$',
+    ):
+        if lines is None or not any(re.search(pattern, line) for line in lines):
+            errors.append(f'missing dispatcher report: {pattern}')
+    return name, errors
+
+
 def run_videosharp(emu, build, out, card0):
     """The native YC builder: gain zero for live requests, identical Stock and saved-still outputs."""
     d = out / VIDEOSHARP
@@ -5072,7 +5180,8 @@ def run_fnlel(emu, build, out, card0):
 DIRECT = {WB: run_wb, HL: run_hl, CROPEL: run_cropel, LIVE: run_livelook, CROPSAVE: run_cropsave, HLYIELD: run_hlyield,
           PBFILM: run_pbfilm, HLRZPICS: run_hlrzpics, FDDRIVE: run_fddrive, FRBURST: run_frburst,
           ARTBKT: run_artbkt, CROPEARLY: run_cropearly, FNLEL: run_fnlel, VIDEOSHARP: run_videosharp,
-          'video-sharpening-title-keeps-parent-menu-strings': run_video_titles}
+          'video-sharpening-title-keeps-parent-menu-strings': run_video_titles,
+          'video-dispatch-observes-bypasses-before-first-log': run_video_dispatch}
 
 
 def main():

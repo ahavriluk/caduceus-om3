@@ -358,6 +358,13 @@ recording, another half-press/release writes the collected request/setting/gain 
 No file writes or waits are introduced in the image worker. Counters include live view, are sampled under a
 non-waiting lock and do not identify encoded recording frames. Follow the alpha.2 procedure for separate logs.
 
+**Local dispatcher-trace alpha.3** observes before kind/format routing and retains calls after section 6 is ready,
+including calls before the first log. Its generated card files include `OM3MOD/DEBUG.TXT` automatically. Follow
+[TESTING.txt](../releases/v0.41.1-video-trace-alpha.3/TESTING.txt), not the older manual marker setup.
+`VIDEO DISPATCH (s3)` rows record input metadata and the route decoded from the unchanged native switch;
+`incoming O8` is before dispatch, not final gain. The older `VIDEO SHARPENING (s2)` gain summary remains separate.
+This adds diagnostic coverage only. It does not force gain on a bypassed route or claim recorded video is fixed.
+
 See the [questions and answers](FAQ.md): no films in the list, settings that don't show in the photo, freezes, lost changes, video and more.
 
 ## The files on the card

@@ -9,19 +9,16 @@
 
 .section .ext1,"ax"
 vs_gate:
- mov d0,(4,sp)                   /* this local is dead at the helper's return; keep its output register */
- mov (SEC_READY),d0
- and 32,d0
+ mov (SEC_READY),d2              /* dead here; the stock return restores the caller's d2 */
+ and 32,d2
  beq 1f
  jmp vs_gain
 1:
- mov (4,sp),d0
  movhu d1,(4,a0)
  ret [d2,d3,a2,a3],88
 
 .section .ext11,"ax"              /* section 6: upstream now fills .ext15; use its checked .ext11 free space */
 vs_gain:
- mov (4,sp),d0
  add -40,sp
  mov d0,(4,sp)
  mov d1,(8,sp)
