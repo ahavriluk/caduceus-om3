@@ -19,7 +19,7 @@ vs_gate:
  movhu d1,(4,a0)
  ret [d2,d3,a2,a3],88
 
-.section .ext15,"ax"
+.section .ext11,"ax"              /* section 6: upstream now fills .ext15; use its checked .ext11 free space */
 vs_gain:
  mov (4,sp),d0
  add -40,sp

@@ -4,7 +4,8 @@
 > corrects a settings read and adds native gain diagnostics. **Recorded-video behavior is unconfirmed.**
 > Alpha.1 showed no recorded-video effect in a tester's Natural/+2 case; this is not a claim that it is fixed.
 > Start with the [alpha.2 test instructions, log collection and rollback](releases/v0.40.3-video-sharpening-alpha.2/NOTES.md).
-> This branch's launchers select the alpha, not upstream stable.
+> This branch's source is synchronized with upstream v0.41.1; it is not a new tested camera release.
+> Its launchers still select the published alpha.2, not a build of this working branch.
 
 <p align="center"><strong>Film looks and a color editor, built into the OM SYSTEM OM-3.</strong></p>
 
@@ -22,7 +23,7 @@
 </p>
 
 <p align="center">
-  Upstream stable base: <b>v0.40.3</b> (2026-11-23); this fork's test version: <b>video-sharpening-alpha.2</b>
+  Upstream stable base: <b>v0.41.1</b> (2026-12-12); fork source: <b>unreleased diagnostic sync</b>
 </p>
 
 ## What it does
@@ -32,21 +33,27 @@ photos.
 
 - **Your films in Picture Mode:** FILM 1–20 come after COLOR 1–4, each with its own name. Caduceus comes with 20 film
   sims.
-- **A color editor on the camera:** Color Mix, RGB curves, and hue, saturation, and brightness for 12 colors. Also
-  split toning, Blacks and Whites, WB compensation, Sharpness, Noise Filter, Shading, Glow / Clarity, Halation, Film
-  Grain, and Border.
-- **Looks in live view:** you see each change while you make it.
+- **A color editor on the camera:** Color Mix, RGB curves, and a color wheel with hue, saturation, and lightness for 12
+  colors. Also split toning, a five-point tone curve with Blacks and Whites, WB compensation, Sharpness, Noise Filter,
+  Shading, Glow / Clarity, Halation, Film Grain, Border, and Channel Swap for false-color looks such as infrared film.
+- **Looks in live view:** you see each change while you make it, the whole Border included.
 - **Crop modes:** XPan (65:24), 21:9, and 5:4, with frame lines in live view.
-- **Make films on your computer** in [LookLab](https://androidfanman.github.io/caduceus-om3/looklab/), with a preview. Copy one file (`LOOKS.BIN`) to the card,
-  and the camera takes the films it doesn't have yet.
+- **A film's own ISO:** a film can carry its own ISO (L80 to 102400), set in LookLab.
+- **Make films on your computer** in [LookLab](https://androidfanman.github.io/caduceus-om3/looklab/), with a preview.
+  Save to card writes one file, `FILMS.BIN`, and the camera takes the card's films when they differ from its own.
 - **Your films live in the camera:** the camera keeps the films, your changes, and the Extras settings in its own
   memory. Any SD card works, even a blank one, or no card at all.
 - **Custom modes:** C1–C5 each keep their own films and settings.
-- **Your buttons and Creative Dial:** all four arrow keys and the Delete button take a function in Button Function.
-  Each Creative Dial position can be CRT, ART, COLOR, or MONO, with its own film.
-- **Your choice of screen info:** you pick which items the shooting screen shows.
-- **The film in every photo:** each JPEG's EXIF holds the film's name and recipe. LookLab, or a recipe site with the
-  [developer kit](devkit/photo-code/), can open the film from the photo. Playback shows each photo's own film.
+- **Your buttons and dials:** all four arrow keys and the Delete button take a function in Button Function, and a
+  **Dial Swap** button swaps the dials' jobs. The Fn lever keeps its own Drive and Subject Detection for each position.
+  In A, a dial can set Auto ISO's slowest shutter speed or its highest ISO. Each Creative Dial position can be CRT, ART,
+  COLOR, or MONO, with its own film.
+- **Peaking your way:** keep the button's peaking on while you half-press, show it only while you half-press, or have it
+  come back by itself, from the camera's MF Assist menu.
+- **Your choice of screen info:** you pick which items the shooting screen shows, and two more grids (Cross and Ticks)
+  mark the centre.
+- **The film in every photo:** each JPEG's EXIF holds the film's name and full recipe. LookLab, or a recipe site with
+  the [developer kit](devkit/photo-code/), can open the film from the photo. Playback shows each photo's own film.
 
 Open-source firmware patches for the OM-3 on firmware 1.1, part of the
 [Caduceus](https://github.com/cakelesscoder/caduceus-ep7) family.
@@ -60,20 +67,42 @@ Open-source firmware patches for the OM-3 on firmware 1.1, part of the
 
 ## Install
 
-About 15 minutes. **[Step-by-step install guide](https://androidfanman.github.io/caduceus-om3/pages/install/)**. In short:
+About 15 minutes. **[Step-by-step install guide](https://androidfanman.github.io/caduceus-om3/pages/install/)**.
+Each release comes in **two builds** with the same films and features: pick one.
 
-1. **Check** that the camera is an OM-3 on firmware **1.1** (*Setup › Firmware*), with a fully charged battery.
-2. **Download** this project (**Code › Download ZIP**) and unzip it.
-3. **Make the update file.** Double-click `Make SD card files (Mac).command` or `Make SD card files (Windows).bat`.
+| | Firmware build | SD card build |
+|---|---|---|
+| What is flashed | Caduceus itself | Only a small loader; Caduceus stays on the card |
+| At switch-on | Ready straight away | Ready about a second and a half later |
+| Without the card | Works in full | The camera runs as stock |
+| Where | The [latest release](https://github.com/androidfanman/caduceus-om3/releases/latest) | Its own release page, "vX, SD card release" |
+
+Not sure? Take the firmware build. Both need an OM-3 on firmware **1.1** (*Setup › Firmware*) and a fully charged
+battery.
+
+### Install the firmware build
+
+1. **Download** `caduceus-om3-v0.41.1-install.zip` from the [latest release](https://github.com/androidfanman/caduceus-om3/releases/latest) (under **Assets**, a few hundred KB) and unzip it.
+2. **Make the update file:** double-click `Make SD card files (Mac).command`, `Make SD card files (Windows).bat` or `Make SD card files (Linux).sh`.
    It gets OM's official firmware from OM's server and adds Caduceus to it.
-4. **Copy** the `DCOLYMP` folder to the top of the SD card.
-5. **Add the films.** Download `LOOKS.BIN` and `CURVES.BIN` from the
-   [latest release](https://github.com/androidfanman/caduceus-om3/releases/latest). Put both in a folder named `OM3MOD`
-   on the card. **Don't skip this on a first install:** the films are not in the `DCOLYMP` folder, and without
-   `LOOKS.BIN` there are no films in Picture Mode. Updating from v0.30 or later? Your films stay in the camera, so skip
-   this step.
-6. **Update the camera.** With the camera off, **hold OK** and switch on. A steady light means the camera is writing.
-   That takes up to about five minutes, so don't touch anything. A blinking light means it is done.
+3. **Copy** the two folders `DCOLYMP` and `OM3MOD` from the new `SD card files` folder to the top of the SD card.
+   Nothing else to download: the film sims are in `OM3MOD`.
+4. **Update the camera:** camera off, **hold OK** and switch on. Steady light = writing (up to about five minutes, don't
+   touch anything); blinking = done.
+5. **Tidy:** delete `DCOLYMP/E1479999.BIN` from the card, switch on and half-press once.
+
+### Install the SD card build
+
+1. **Download** `caduceus-om3-v0.41.1-sd-install.zip` from the newest **SD card release** on the
+   [releases page](https://github.com/androidfanman/caduceus-om3/releases) (under **Assets**) and unzip it.
+2. **Make the files:** double-click the same `Make SD card files` launcher for your computer. It gets OM's official
+   firmware, adds the small loader and makes Caduceus's card files.
+3. **Copy** the two folders `DCOLYMP` and `OM3MOD` from `SD card files` to the top of the SD card.
+4. **Flash the loader once:** camera off, **hold OK** and switch on; wait until the light blinks.
+5. **Tidy:** delete `DCOLYMP/E1479999.BIN` from the card, but **leave everything in `OM3MOD`**: the camera reads it at
+   every switch-on. Switch on, wait a moment and half-press once.
+
+Without the card, the SD card build's camera runs as stock. Updating it is mostly copying the new card files. [More](https://androidfanman.github.io/caduceus-om3/pages/install/#install-the-sd-card-build).
 
 To undo, [go back to the camera's own firmware](https://androidfanman.github.io/caduceus-om3/pages/install/#going-back-to-the-cameras-own-firmware). For
 problems, see [if something goes wrong](https://androidfanman.github.io/caduceus-om3/pages/install/#if-something-goes-wrong).
@@ -89,17 +118,17 @@ folder and use the camera until the problem happens. Then attach the `OM3MOD/CAD
 
 - Switch on, and your films are ready. Turn the Creative Dial to **COLOR** and open **Picture Mode**. Your films,
   **FILM 1–20**, come after COLOR 1–4.
-- The rows below the film change it at once: Color Mix, RGB, the color wheel (HSL), Split Tone Balance, WB
-  Compensation, Highlight & Shadow, B/W, Contrast, Sharpness, Noise Filter, Vignette Correction, Shading, Glow,
-  Halation, Halation Radius, Film Grain, Grain Size, and Border.
+- The rows below the film change it at once: Color Mix, RGB, the color wheel (HSL), Split toning, WB Compensation,
+  Highlight & Shadow (with Blacks and Whites), Contrast, Sharpness, Noise Filter, Vignette Correction, Shading, Glow,
+  Halation, Halation Radius, Film Grain, Grain Size, Border, and Channel Swap.
 - Each film keeps your changes, also over power off. **Hold OK** on a film to put it back the way it was built.
 - Caduceus works on COLOR 1–4 and the films. The Monochrome profiles keep the camera's own settings.
 
 ## LookLab
 
 **[LookLab](https://androidfanman.github.io/caduceus-om3/looklab/)** is a web page where you make and change your films, with a preview on sample photos or
-your own. It starts with the 20 film sims and has 67 film looks to choose from. Save your films as `LOOKS.BIN` and copy
-the file to the card's `OM3MOD` folder. LookLab uploads nothing, so your work stays in your browser.
+your own. It starts with the 20 film sims and has 67 film looks to choose from. **Save to card** writes your films, with their
+curves and ISOs, as one file, `OM3MOD/FILMS.BIN` (choose *v0.41 or later* under Export › Firmware on the camera). LookLab uploads nothing, so your work stays in your browser.
 **[How to use LookLab](docs/CONTROL_PANEL.md)**.
 
 ## The 20 film sims
@@ -138,9 +167,9 @@ products or presets. The set is 18 color-matched films plus CineStill 800T and K
 - Every change runs in an emulator of the camera before it goes on a camera. The camera's SD update (hold **OK** while
   you switch on) is proven on the OM-3, both for Caduceus and for going back to the official firmware.
 - Use a full battery and don't interrupt the update. A failed write can leave the camera unable to start.
-- Keep the restore file that the launcher makes (`restore/E1479999.BIN`). Flash it to put the camera back to stock 1.1.
-- If something misbehaves, copy the card's `OM3MOD` folder to your computer, delete it from the card, and try again.
-  Your films are in the camera, so you don't lose them. If that doesn't help, flash the restore file.
+- Keep the restore file the launcher makes (`Keep on your computer/restore/E1479999.BIN`): flashing it puts the camera back to stock 1.1.
+- If something misbehaves, copy the card's `OM3MOD` folder to your computer, delete it from the card and try again (from
+  v0.29 your films are in the camera, so this doesn't lose them). If that doesn't help, flash the restore file.
 
 ## Other cameras
 
@@ -169,7 +198,7 @@ port from. Even when one comes out, it would be a new port, done by someone who 
 - **PEN E-P7:** there's a sister project, [Caduceus for the E-P7](https://github.com/cakelesscoder/caduceus-ep7), by
   cakelesscoder. Caduceus for OM-3 grew out of it.
 - **Want to port it yourself?** If you own another OM SYSTEM or Olympus camera and are comfortable with low-level
-  work, the research notes ([`research/NOTES.md`](research/NOTES.md)), the tools and the emulator setup here are a
+  work, the research notes ([`research/notes/`](research/notes/INDEX.md)), the tools and the emulator set-up here are a
   good starting point. Say hello on [Discord](https://discord.gg/fKpcKGsNPY) or in a GitHub issue.
 
 Please don't flash an OM-3 file on any other camera. The launcher refuses other firmware files, and a wrong file can
@@ -189,8 +218,8 @@ stop a camera from starting.
   `make` alone lists all targets.
 - `firmware/patch.py` and `releases/vX/patch.json`: the user-side patcher (pure Python) and each release's prebuilt
   patch. A patch holds only the bytes this project writes.
-- `card/`: makers for `GUIDES.BIN` (page labels), `LABELS.BIN` (Extras labels), `LOOKS.BIN` (films), and `CURVES.BIN`
-  (Color Mix and RGB curves).
+- `card/`: makers for `GUIDES.BIN` (page labels), `LABELS.BIN` (Extras labels), `LOOKS.BIN` (films), `CURVES.BIN`
+  (Color Mix and RGB curves), `FILMISO.BIN` (each film's ISO) and `FILMS.BIN` (all of these in one file).
 - `tools/mkpatch.py`: makes a release's `patch.json` from a build.
 - `webapp/`: the LookLab source, in TypeScript and Vite ([webapp/README.md](webapp/README.md)). It started from
   cakelesscoder's tool. `looklab/` is its build, which GitHub Pages serves. To rebuild it, run `npm run build` in
@@ -198,7 +227,7 @@ stop a camera from starting.
 - `tools/emulator/`: test harness for [om-emu](https://github.com/flatpanda/om-emu) (E147 model).
   [research/TESTING.md](research/TESTING.md) describes the emulator test suite.
 - [docs/DEVELOPER_NOTES.md](docs/DEVELOPER_NOTES.md): addresses, hooks, and the test history.
-- [research/](research/README.md): the lab notebook (`research/NOTES.md` has every address, test, and dead end),
+- [research/](research/README.md): the lab notebook (`research/notes/`: every address, test, and dead end),
   firmware and emulator tools, and old experiments.
 - [docs/FILM_SIMULATION_ROADMAP.md](docs/FILM_SIMULATION_ROADMAP.md) and [ROADMAP.md](ROADMAP.md): plans and status,
   shown on the [roadmap page](https://androidfanman.github.io/caduceus-om3/pages/roadmap/).

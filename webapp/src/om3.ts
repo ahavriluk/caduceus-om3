@@ -37,13 +37,13 @@ export const sharpLabel = (v: number) => (v <= SHARP.lo ? 'Off' : v > 0 ? `+${v}
 /** Firmware the LOOKS.BIN is for: 24 = v0.25 and later (fast colour grain with everything; Art Effect = Frame only),
  * 23 = v0.24.1 (NR High; Shading saved as 0: the row is hidden there), 22 = v0.22 (Sharp), 21 (Grain, VigFix),
  * 20 = v0.20 and older / PROFILES.BIN. */
-export type Fw = 20 | 21 | 22 | 23 | 24 | 25 | 26 | 28 | 41 | 42;   // 42 = v0.41-b8 (as 41, plus FILMISO.BIN: each film's ISO); 25 = v0.26 (split toning, record +53..+56); 26 = v0.26.1 (WB -7..7); 28 = v0.28 (+57..+62, half steps, Blacks / Whites -7..7); 41 = v0.41-b6 (LOOKS.BIN as 28, CURVES.BIN v2 with grain and Halation Radius)
+export type Fw = 20 | 21 | 22 | 23 | 24 | 25 | 26 | 28 | 41 | 42 | 43;   // 43 = v0.41-b10 (as 42, the card files in one FILMS.BIN); 42 = v0.41-b8 (as 41, plus FILMISO.BIN: each film's ISO); 25 = v0.26 (split toning, record +53..+56); 26 = v0.26.1 (WB -7..7); 28 = v0.28 (+57..+62, half steps, Blacks / Whites -7..7); 41 = v0.41-b6 (LOOKS.BIN as 28, CURVES.BIN v2 with grain and Halation Radius)
 /** WB shift that firmware `fw` accepts in LOOKS.BIN: v0.26 and older refuse the whole file beyond -5..5. */
 export const wbMax = (fw: Fw) => (fw >= 26 ? 7 : 5);
 /** Blacks / Whites that firmware `fw` accepts in LOOKS.BIN: before v0.28 it refuses the whole file beyond -5..5. */
 export const bwMax = (fw: Fw) => (fw >= 28 ? 7 : 5);
 /** Caduceus release names of the Fw values (the export menu's). */
-export const FW_NAME: Record<Fw, string> = { 20: '0.20', 21: '0.21', 22: '0.22', 23: '0.24.1', 24: '0.25', 25: '0.26', 26: '0.26.1', 28: '0.28', 41: '0.41-b6', 42: '0.41-b8' };
+export const FW_NAME: Record<Fw, string> = { 20: '0.20', 21: '0.21', 22: '0.22', 23: '0.24.1', 24: '0.25', 25: '0.26', 26: '0.26.1', 28: '0.28', 41: '0.41-b6', 42: '0.41-b8', 43: '0.41-b10' };
 /** What in this look needs v0.28 (Halation, Tone Balance, film WB, Blacks / Whites past ±5, a half step of split toning). */
 export function v28Parts(l: Look): string[] {
   const p: string[] = [];
@@ -97,7 +97,8 @@ export function setGrainStrength(l: Look, x: number) {
 }
 export const OM3_ARTS = ['off', 'star_light', 'pin_hole', 'white_edge', 'frame'] as const;
 export type Bank = (Look | null)[][];          // [COLOR 0..3][profile 0..4]
-export interface BankFile { schema: 'caduceus-om3-bank/1'; name: string; bank: Bank }
+/** `more`: the films after FILM 20 (LookLab only, never on the camera), when the file has them. */
+export interface BankFile { schema: 'caduceus-om3-bank/1'; name: string; bank: Bank; more?: Look[] }
 export const BANK_SCHEMA = 'caduceus-om3-bank/1';
 /** The camera keeps 15 characters per profile name (Caduceus looks: 12). */
 export const OM3_NAME_MAX = 15;
@@ -414,11 +415,13 @@ export function fromOldLookLab(raw: string | null): Bank | null {
 
 /** Parse a saved / opened bank file. */
 export function parseBank(v: unknown, parseLook: (x: unknown, what: string) => Look): BankFile {
-  const o = v as { schema?: unknown; name?: unknown; bank?: unknown };
+  const o = v as { schema?: unknown; name?: unknown; bank?: unknown; more?: unknown };
   if (!o || o.schema !== BANK_SCHEMA || !Array.isArray(o.bank)) throw new Error('Not an OM-3 look bank file.');
   const bank = emptyBank();
   (o.bank as unknown[]).slice(0, COLORS).forEach((row, k) => (Array.isArray(row) ? row : []).slice(0, PER).forEach((x, j) => {
     if (x) bank[k][j] = parseLook(x, `COLOR ${k + 1} look ${j + 1}`);
   }));
-  return { schema: BANK_SCHEMA, name: typeof o.name === 'string' ? o.name : 'OM-3 looks', bank };
+  const r: BankFile = { schema: BANK_SCHEMA, name: typeof o.name === 'string' ? o.name : 'OM-3 looks', bank };
+  if (Array.isArray(o.more)) r.more = o.more.flatMap((x, i) => (x ? [parseLook(x, `film ${COLORS * PER + i + 1}`)] : []));
+  return r;
 }

@@ -1,6 +1,6 @@
 # Using Caduceus for OM-3
 
-This page is for **v0.40.3**, the latest version. Not installed yet? Start with [Install](INSTALL.md).
+This page is for **v0.41.1**, the latest version. Not installed yet? Start with [Install](INSTALL.md).
 
 > [!NOTE]
 > Caduceus works on the **COLOR** profiles (COLOR 1–4) and your **films** (FILM 1–20). The Monochrome profiles keep
@@ -24,7 +24,7 @@ This page is for **v0.40.3**, the latest version. Not installed yet? Start with 
 2. Open **Picture Mode** (from the super control panel or the menu).
 3. The top row lists **COLOR 1–4, then FILM 1–20**. Turn to the film you want.
 
-Your films load from the camera's own memory as it starts. New card files (a `LOOKS.BIN` or `CURVES.BIN`) are read at
+Your films load from the camera's own memory as it starts. New card files (`FILMS.BIN`, or the older `LOOKS.BIN` and `CURVES.BIN`) are read at
 the first half-press. The camera remembers the film you were on when you switch it off.
 
 What each of the 20 film sims looks like: [the film sims](../README.md#the-20-film-sims).
@@ -45,10 +45,9 @@ The rows under Picture Mode change the film (or the COLOR) you're on, straight a
 | **Color Mix** | Red, green and blue as dots on a ring: the rear dial makes the chosen colour stronger or weaker (Sat), the front dial turns it toward its neighbour (Hue), −7 to +7; **INFO** picks the colour. Greys stay grey. Photos only. |
 | **RGB** | A tone curve for each of red, green and blue, five points from black to white: the front dial picks the point, the rear dial moves it (−7 to +7); **INFO** picks the colour. Photos only. |
 | **Color wheel (HSL)** | The colour wheel: change each colour's saturation, hue and brightness, and split toning (see below). |
-| **Split Tone Balance** | Where the split toning's two colours meet, −5 to +5: minus lets the shadow colour reach further up, plus the highlight colour further down. Only does something when the film has a split tone. |
+| **Split toning** | From v0.41: its own row. A bar for the tint's colour, **Shadows**, **Balance** and **Highlights**; **INFO** steps them. Shadows and Highlights each tint the dark or the bright parts toward one colour (front dial: the colour, rear dial: the strength, 0 to 10, 0 = off). On **Balance** the rear dial moves where the two meet (−5 to +5). |
 | **WB Compensation** | Shifts the colour balance: A–B (amber to blue) and G–M (green to magenta), −7 to +7. It is the camera's own WB compensation for the film's white balance mode, so the super control panel's White Balance screen shows the same value. Press **OK** to open the camera's own grid; **MENU** or **OK** brings you back. |
-| **Highlight & Shadow** | The camera's own tone curve: brighter or darker shadows, midtones and highlights. |
-| **B/W** | Blacks and Whites on one grid, −7 to +7 each: left / right for Blacks, up / down for Whites. Plus lifts the blacks or brightens the whites; minus deepens or softens them. Press **OK** to open the grid; the row shows the values under its icon (e.g. +3/−2). |
+| **Highlight & Shadow** | From v0.41: a five-point tone curve. **INFO** steps its pages: **Sh / Hi** (shadows and highlights), **Mid** (midtones) and **Blk / Wht** (Blacks and Whites, −7 to +7: plus lifts the blacks or brightens the whites, minus deepens or softens them). All five values show in the top line. |
 | **Contrast** | The camera's own contrast. |
 | **Sharpness** | −5 = off, −4 to −1 softer, 0 the camera's normal, +1 and +2 crisper. |
 | **Noise Filter** | Off, Low, Std or High. On a COLOR without a film, a "*" shows when it differs from the camera's own Noise Filter setting. |
@@ -56,38 +55,36 @@ The rows under Picture Mode change the film (or the COLOR) you're on, straight a
 | **Shading** | Darker or lighter corners, as an effect. |
 | **Glow Effect** | +1 to +5 adds a soft glow. −1 to −5 adds Clarity (crisper local contrast). 0 = off. |
 | **Halation Effect** | 0 to 5: a red-orange glow around bright lights, as on cinema film (CineStill). Works with or without Glow; fades out in bright daylight scenes. The halo fades away from the light. Saving takes a little longer with it on (much less since v0.30.3, and less again since v0.40-beta3). |
-| **Halation Radius** | From v0.40.3-beta: Bloom (the halo above, the default), Tight, Medium or Wide: how far the glow spreads from bright lights (about 32, 64 and 128 pixels), separate from its strength. Each film keeps its own. LookLab shows it in the preview and photo codes carry it, but no card file does, so set it on the camera. |
+| **Halation Radius** | From v0.40.3-beta: Bloom (the halo above, the default), Tight, Medium or Wide: how far the glow spreads from bright lights (about 32, 64 and 128 pixels), separate from its strength. Each film keeps its own. LookLab shows it in the preview, and from v0.41 it comes with your films from LookLab too. |
 | **Film Grain Effect** | Off, Low, Med or High. Added in colour, with no extra wait after the photo. From v0.40-alpha: our own colour grain, Off and 1 to 5 (a film's Low / Med / High become 2 / 3 / 5); highlights stay white and Halation keeps its glow. |
 | **Grain Size** | From v0.40-alpha: Fine, Medium or Coarse, for Film Grain. From v0.40.1 the clumps are round, with fewer repeats; from v0.40.2 the colour speckle is smoother, with less red-green. |
-| **Border** | From v0.40-alpha: a white border, 0 (off) to 5, the same width on every side; from v0.40-beta the row runs from −5 to +5: minus is black, plus is white. JPEG only: the photo keeps its size and the border covers its outer edge; RAW is untouched. In live view a thin frame line shows where its inner edge will be (from the first half-press; not in video). |
+| **Border** | −5 to +5, the same width on every side: minus is black, plus is white, 0 is off. JPEG only: the photo keeps its size and the border covers its outer edge; RAW is untouched. From v0.41 live view shows the whole band, on the rear screen and in the viewfinder, and on the COLOR / FILM pages; the grid stops at it. Not in video. |
+| **Channel Swap** | From v0.41: Off, R-G, G-B, R-B, GBR or BRG. Swaps the camera's colour channels before the film's Color Mix, for false-colour looks such as infrared film (with R-G, green leaves turn red). Photos only. See [Channel Swap](#channel-swap-from-v041). |
 
 The rows come five to a page in this order, as the camera works on a photo: the film and its colour, then white
-balance and tone, then detail, lens and light effects, then grain (and from v0.40-alpha the border). The 20 film sims have their own Color Mix and RGB
+balance and tone, then detail, lens and light effects, then grain, the border and (from v0.41) Channel Swap. The 20 film sims have their own Color Mix and RGB
 curves once the camera has taken `CURVES.BIN` (from v0.30); changing them on a film gives it a "*" like any other row.
 
 <!-- picture: the Picture Mode rows for one film -->
 
 ## The colour wheel (HSL)
 
-1. Go to the **HSL** row and press **INFO**.
-2. Press **INFO** again to move through the pages: **Color** (saturation of one colour) → **Color All** → **Hue** →
-   **Luminance** → **Shadows** → **Highlights** → back to Color.
-3. On each page the **front dial** picks the colour and the **rear dial** sets the value. The label under the wheel
-   names the page (Sat, Hue, Lum or Tint; from v0.30.4-alpha). Off the Color page the front dial goes round the 12 colours without
-   stopping on Color All.
+1. Go to the **color wheel** row and open it.
+2. The **H / S / L bar** under the wheel shows the chosen colour's **Hue**, **Saturation** and **Lightness** together.
+   **INFO** steps between them.
+3. The **front dial** picks the colour, the **rear dial** sets the value. Past the first colour the front dial reaches
+   **all colours at once** ("Sat. All"), to change every colour's saturation together.
 
 The 12 colours run clockwise from Yellow at 12 o'clock: Yellow, Orange, Orange-red, Red, Magenta, Violet, Blue,
 Blue-cyan, Cyan, Green-cyan, Green, Yellow-green.
 
 - **Hue**, −5 to +5: plus turns a colour toward its clockwise neighbour (Yellow toward Orange).
-- **Luminance**, −5 to +5: makes that colour darker or brighter.
+- **Lightness**, −5 to +5: makes that colour darker or brighter.
 
-**Split toning** uses the **Shadows** and **Highlights** pages. Each tints the dark or the bright parts of the photo
-toward one colour. The front dial picks the colour, the rear dial the strength (0 to 10; 0 = off). For a classic
-split tone, use both: for example blue shadows and orange highlights. The **Split Tone Balance** row moves where
-the two meet.
+**Split toning** has its own row under the wheel (from v0.41; before, the wheel's Shadows and Highlights pages). For a
+classic split tone use both: for example blue shadows and orange highlights.
 
-<!-- picture: the HSL wheel on the Hue page; the Shadows page -->
+<!-- picture: the colour wheel with its H / S / L bar; the Split toning row -->
 
 ## Your changes are kept
 
@@ -134,7 +131,7 @@ half-press is needed in between. Set a film's shift in LookLab too.
 Every JPEG taken on a FILM keeps the film in its EXIF: the name (Image Description, for example `FILM 9 Velvia 50`) and
 the whole recipe as a short code in the User Comment: the film as it was set when you took the photo, with your
 changes on the camera and the white balance. Open the JPEG in LookLab (**Open...**), or paste the
-comment with **Paste link**, and the film is added to your films. Photos on COLOR 1–4 with your own settings, CRT, ART
+comment into **Open…**, and the film is added to your films. Photos on COLOR 1–4 with your own settings, CRT, ART
 and MONO don't get one. From v0.40.3-beta playback shows each photo's own film, read from the photo (a photo taken
 with no film shows "COLOR n").
 
@@ -144,14 +141,16 @@ The [LookLab](https://androidfanman.github.io/caduceus-om3/looklab/) is a web pa
 computer, with a preview. It starts with the same 20 film sims.
 
 1. Make or change your films in LookLab.
-2. Save them as **`LOOKS.BIN`**, with *Firmware on the camera* set to **v0.28 or later**.
-3. Copy `LOOKS.BIN` into the card's `OM3MOD` folder, then switch on and half-press once.
+2. Under **Export › Firmware on the camera** choose **v0.41 or later (one FILMS.BIN)**.
+3. **Save to card** (Chrome or Edge): it writes `OM3MOD/FILMS.BIN`, your films with their names, curves, grain,
+   Halation Radius, Channel Swap and ISOs in one file. (Or download the card folder and copy it to the card.) Then
+   switch on and half-press once.
 
-From v0.29 the camera takes the films into its own memory when they differ from its own (from v0.41-beta7; before, only
-a set it never had, so an old `LOOKS.BIN` was ignored and you changed anything to make a set new). Swapping cards swaps
-the films; the same card again changes nothing. A film you changed in LookLab starts again as you built it there; the
-other films keep the changes you made on the camera, and your selection and Extras stay. To put one film back as built,
-hold OK on it in Picture Mode.
+The camera takes the card's films into its own memory when they differ from its own. Swapping cards swaps the films;
+the same card again changes nothing. A film you changed in LookLab starts again as you built it there; the other films
+keep the changes you made on the camera, and your selection and Extras stay. To put one film back as built, hold OK on
+it in Picture Mode. (Older firmware reads the separate `LOOKS.BIN`, `NAMES.BIN`, `CURVES.BIN` and `FILMISO.BIN`: pick
+its version under *Firmware on the camera*.)
 
 More on LookLab: [how to use it](CONTROL_PANEL.md).
 
@@ -171,16 +170,164 @@ Image Aspect has three more choices, on the super control panel and in the Image
   crop's edges.
 - Photos only. LookLab previews the crops.
 
+## Centre lines: Cross and Ticks (from v0.41)
+
+Custom menu → **5. Grid/Other Displays** → **Grid Settings** → **Displayed Grid** has two more choices after the
+camera's own: **Cross** (a line down the middle and one across) and **Ticks** (short marks at the middle of each edge
+and a small cross in the centre, so the picture stays clear). They help keep the horizon level and split a photo into
+two halves, and in XPan, 21:9 and 5:4 they sit inside the crop. With a film's Border on, Ticks shows only its centre
+cross beside the frame. Like the camera's own grids, they also show in video.
+
 ## Choosing what the shooting screen shows (v0.40-beta)
 
 Custom menu → **4. Information** → **Camera Info Settings** → **Information 1**, **2** or **3** (press ▶): after the
-camera's own four rows come 17 tick rows (Shooting Mode, Shutter Speed, Aperture Value, Exposure Comp., Exposure Level
+camera's own four rows come 18 tick rows (Shooting Mode, Shutter Speed, Aperture Value, Exposure Comp., Exposure Level
 Meter, ISO, WB, Picture Mode, Image Stabilizer, AF Mode, Subject Detection, Drive Mode, Metering, Image Aspect, Record
-Mode, Remaining Files, Touch screen; Exposure Level Meter, Subject Detection and Image Aspect from v0.40-beta2). Untick
-a row and that item leaves that display; INFO steps through your displays as before. Rear screen only, from the first
+Mode, Remaining Files, Remaining Movie Time, Touch screen; Exposure Level Meter, Subject Detection and Image Aspect from
+v0.40-beta2). Remaining Files is the number of photos left; Remaining Movie Time is the video time left beside it, such
+as [10:45] (its own row from test build rt1; before, Remaining Files hid both). Untick a row and that item leaves that
+display; INFO steps through your displays as before. Rear screen only, from the first
 half-press after switch-on; the viewfinder, video and playback are unchanged.
 
 The camera's **Firmware Version** page (wrench tab, page 6) shows Caduceus's version under OM's.
+
+## Film Rolls
+
+> [!NOTE]
+> **Not in v0.41.** Film Rolls is being reworked; it was in the v0.41-beta2 to beta4 test versions. This section is
+> kept for when it comes back.
+
+Shoot like a roll of film: pick a film and a length (24, 36 or 72 exposures). The roll keeps that film and its ISO
+until you've shot it and wound it back, and you only see the photos after the rewind.
+
+**Turning it on:** copy the release's `FILMROLL` folder into `OM3MOD` on the card (`FILMROLL.BIN`, `ROLLART.BIN`,
+`SCREENS.BIN`, `WINDOW.BIN`). The camera reads it at the first half-press. A card without it is a normal camera.
+
+**Loading a roll**
+
+1. Press **OK**, then **OK** again: Picture Mode opens on the film selection row.
+2. Pick the film with **Left / Right** or the **front dial**.
+3. Turn the **rear dial** for the length: *No roll*, 24, 36 or 72 exposures. The canister on the right shows the film,
+   its ISO and the length.
+4. Leave Picture Mode and shoot. The first photo starts the roll.
+
+**During a roll**
+
+- The film and the ISO stay the roll's: the film's box speed, never below 200 (COLOR 1–4: ISO 400). Picking another
+  film is refused until the roll is out. The ISO you had before (ISO Auto, say) comes back when the roll is out.
+- The shooting screen's shots-remaining number counts the frames left on the roll.
+- Playback and Image Review are off, as with film: no looking until the roll is developed. Image Review comes back
+  as you had it after the rewind.
+- A burst stops at the roll's last frame.
+- Photos only: video is not counted and works as always.
+
+**At the end of the roll**
+
+- The shutter locks and a slip says so. Press **OK**: Picture Mode opens on the film selection row.
+- Turn the **rear dial** to wind the roll back, two frames a click, with the rewind panel counting down. When it's
+  wound back, the next click takes it out and picks the next length.
+- You can wind a roll back before its end the same way.
+
+**The roll log:** `OM3MOD/FILMROLL/ROLLS.TXT` lists every roll: its film, ISO, length, frames shot and the numbers of
+its photos. The roll you're shooting is kept on the card (`ROLL.BIN`), so it survives switching off.
+
+## A film's own ISO (Film ISO, from v0.41)
+
+A film sim can have an ISO of its own, like a roll of film: ISO L80, L100, or 200 to 102400. While that film is the
+Picture Mode, the camera holds its ISO in the photo modes (P, A, S, M, B and the custom modes): the ISO changes to it
+when the Picture Mode screen closes, and turning ISO on the super control panel or the ISO screen leaves it there.
+Pick a film without one, or take the card out, and the ISO you had before comes back. Video and S&Q are left alone.
+A mode that doesn't allow the film's ISO (the camera refuses it) keeps its own until the mode or film changes.
+
+The ISO is chosen for each film in LookLab and saved to the card with the films (in `FILMS.BIN` from v0.41,
+`FILMISO.BIN` before); the code is `CODE.BIN` from the release (`ISOLOCK.BIN` up to v0.41-beta9). Without them the camera works as before. In LookLab,
+pick the ISO in the film's Film ISO row and choose "v0.41 or later" under Export › Firmware on the camera.
+
+## The Fn lever keeps Drive and Subject Detection (from v0.41)
+
+Each position of the Fn lever remembers its own **Drive** mode and **Subject Detection**, as the camera already does
+for the AF settings in mode2. Set them while the lever is on a position, any way you like (menu, super control panel,
+a button, a custom mode); flip the lever and the other position's come back. Flipping the lever while the camera is
+off works too: the right ones are there when it comes on, with no half-press needed.
+
+**Per custom mode (from v0.41.1):** P, A, S, M and B share one set, and C1 to C5 each keep their own, as they do
+for the films. A custom mode follows its Save Settings (Hold keeps lever changes made in it, Reset forgets them when
+you leave it), and Assign › Set / Recall copy the lever's settings with the rest.
+
+Photo modes only (P, A, S, M, B and the custom modes): in video and S&Q the lever does what the camera does. Nothing
+happens with Fn Lever Function set to Off, or with the lever used as a power lever. A Drive mode the shooting mode
+doesn't allow is left as it is. Nothing to put on the card: it's kept in the camera's memory.
+
+## Peaking from the menu (from v0.41)
+
+Two rows at the bottom of the camera's **MF Assist** page (AF tab › 7. MF › MF Assist) change how the peaking you
+switch on with a button (a button set to **Peaking**) behaves:
+
+- **Peaking at half-press:** **Off** (as the camera came), **Keep on** (peaking stays on while you half-press; it goes
+  off for the shot and comes back after), or **Half-press only** (after the button, peaking shows only while you
+  half-press).
+- **Peaking stays on:** **On** brings the button's peaking back by itself after the menu, the control panel, the mode
+  dial or a lens change; pressing the button again switches it off. With a manual lens (no contacts) it comes on at
+  the first half-press after you switch the camera on. Photo modes only.
+
+Press **OK** on a row to step to its next choice. While the first row is not Off and the button's peaking is on,
+**PEAK** shows in the top row of the shooting screen. Both rows start Off, and the camera keeps your choices.
+
+The rows work on the **button's** peaking only. The camera's own MF Assist › **Peaking** (peaking when you turn the
+focus ring in manual focus) is not changed: with it On, the focus ring's peaking comes on by itself in MF and the
+Peaking button switches it off. Set it to Off if you want the button and these rows to decide.
+
+## Dial Swap: a button that swaps the dials (from v0.41)
+
+**Dial Swap** is a new choice in every Button Function list (Custom Menu › Button Settings › Button Function), just
+after Off. A press gives the front and rear dials the jobs you set for the Fn lever's position 2 in Custom Menu › Dial
+Settings › Dial Function (each mode has its own); another press gives back position 1's. The dial marks on the
+shooting screen move with it at once, as when you flip the lever.
+
+- The lever wins: flipping the Fn lever ends a swap, so after a flip the dials always do what the lever says.
+- With Fn Lever Function mode1 the button swaps whatever the lever chose; with mode2 or Off the button alone switches.
+- Every power-on starts unswapped. Nothing to put on the card.
+
+## A minimum shutter speed on a dial in A (from v0.41)
+
+In A mode a dial can set the camera's own **ISO-A Lowest S/S** (Shooting Menu 1 › 3. ISO/Noise Reduction: the slowest
+shutter speed Auto ISO lets A use before it raises the ISO). Choose **ISO-A Lowest S/S** for a dial in Custom Menu ›
+Dial Settings › Dial Function › **A** (on either dial, on either Fn lever position; it moves with the lever and Dial
+Swap like any other choice).
+
+- Turn that dial to step the minimum in 1/3 steps from 60" to 1/8000. **Off** (the camera's "Auto", as it came) is one
+  step below 60". From Off, a step toward faster speeds switches it on at the speed it last had (1/250 the first time);
+  a step toward slower speeds while Off does nothing.
+- While a dial has it, the shutter speed is lit with that dial's mark, so you can see which dial sets it. For about 2 s
+  after a click, the minimum shows in the shutter speed's place, as S mode shows its speed; then the metered speed
+  comes back, still lit.
+- The exposure is the camera's own: with ISO Auto the camera keeps the shutter at or faster than the minimum and raises
+  the ISO; once the ISO reaches its upper limit the shutter goes slower. With a fixed ISO, or a film with its own ISO
+  (Film ISO), the minimum has no effect, as on the camera without Caduceus.
+- P, S, M and video are unchanged. The camera keeps the value over power off.
+
+## An ISO upper limit on a dial in A (from v0.41)
+
+In A mode a dial can also set the camera's own **ISO-Auto upper limit** (Shooting Menu 1 › 3. ISO/Noise Reduction ›
+ISO-A Upper/Default, the first number: the highest ISO Auto ISO may use). Choose **ISO-A Upper Limit** (the box says
+"ISO Limit") for a dial in Custom Menu › Dial Settings › Dial Function › **A**, on either dial and lever position.
+
+- Turn that dial to step the limit in 1/3 steps from ISO 200 to 102400. It stops at the ISO-A default (the second
+  number), so the limit is never below it.
+- While a dial has it, the ISO on the shooting screen is lit with that dial's mark. For about 2 s after a click, the
+  limit shows in the ISO's place; then the ISO the camera picked comes back, still lit.
+- Only with ISO Auto. Together with ISO-A Lowest S/S on the other dial: the shutter stays at or faster than the
+  minimum while the ISO rises to the limit; past it, the shutter goes slower.
+
+## Channel Swap (from v0.41)
+
+The last row in COLOR 1–4 › Picture Mode, after Border: **Off**, **R-G**, **G-B**, **R-B**, **GBR** or **BRG**. It swaps
+two of the camera's colour channels (or turns all three round) before the film's Color Mix, for false-colour looks
+such as infrared film: with **R-G**, green leaves turn red and red things turn green. Greys stay grey.
+
+- Each COLOR and film keeps its own. Photos only, like Color Mix; video is left alone.
+- A film made in LookLab can carry its own swap (under Color Mix): picking the film sets the row. A swap you change on
+  the camera stays until the film is picked again or the Mix row is reset.
 
 ## Questions
 
@@ -220,10 +367,14 @@ labels and guides are part of the firmware. The card only brings films in, in th
 
 | File | What it is | Where it comes from |
 |---|---|---|
+| `FILMS.BIN` | From v0.41: the films and everything that goes with them in one file (`LOOKS.BIN`, `NAMES.BIN`, `CURVES.BIN`, `FILMISO.BIN` inside). The camera reads it first; a card without it works with the separate files as before | The release or LookLab |
+| `CODE.BIN` | From v0.41: Film ISO's code (keep it with its firmware; `ISOLOCK.BIN` before) | The release |
 | `LOOKS.BIN` | Films FILM 1–20, with their names: the camera takes them when they differ from its own (before v0.41-beta7: once, if it never had that set) | The release or LookLab |
 | `CURVES.BIN` | The films' Color Mix and RGB curves (from v0.30; from v0.41-beta6 also their Film Grain, Grain Size and Halation Radius). Keep it with its `LOOKS.BIN` | The release or LookLab |
 | `EDITS.BIN`, `BUNDLES.BIN` | Your changes and Extras from versions before v0.29: copied into the camera at the first start | Written by the camera before v0.29 |
 | `GUIDES.BIN`, `LABELS.BIN`, `TONES.BIN` | Code, labels and guides of versions before v0.29 (ignored from v0.29) | The release, before v0.29 |
+| `ISOLOCK.BIN`, `FILMISO.BIN` | Film ISO up to v0.41-beta9: its code (keep it with its firmware), and each film's own ISO | The release; LookLab |
+| `FILMROLL/` | Film Rolls: its code and drawings (`FILMROLL.BIN`, `ROLLART.BIN`, `SCREENS.BIN`, `WINDOW.BIN`); the camera adds the roll (`ROLL.BIN`, `ROLL2.BIN`) and the roll log (`ROLLS.TXT`) | The release |
 
 [`DEBUG.TXT`](https://github.com/androidfanman/caduceus-om3/releases/latest/download/DEBUG.TXT) (optional) turns on a debug log: the camera then writes `CADLOG.TXT`. Only
 add it if you're asked for a log, and delete it afterwards. Older versions also used `NAMES.BIN`; it's harmless. Technical details: [FORMATS.md](FORMATS.md).

@@ -2,9 +2,11 @@
  * ed_default before screeninfo.s (included at the end of editor.s) defines the handlers. */
  .set SIB, 0x7d00                 /* our setting ids SIB + 32 * page + k (clear of 0x7e00.. and the string ids) */
  .set SI_N, 96                    /* 3 pages x 32 (s3; s2 had 16) */
- .set SI_K, 17                    /* items per page (s3: 14 + subject detection, exposure meter, aspect) */
+ .set SI_K, 18                    /* items per page (s3: 14 + subject detection, exposure meter, aspect; rt1: + movie
+                                   * time left, split from Remaining Files) */
+ .set ST_RMT, 0x7f65              /* rt1: our string "Remaining Movie Time" (st_get), the row of item 17 */
  .set VSB, 0x7d60                 /* one global Video Sharpening Off tick, not a per-display hide bit */
- .set ST_VS, 0x7f75
+ .set ST_VS, 0x7f8d               /* after Channel Swap's strings; 0x7f75 now belongs to Peaking */
  .set SI_C, 0x6295c700            /* M image 0x62920700 + 0x3C000 */
  .set SI_U, 0xa295c700
  .set SI_MAGIC, 0x49334d4f        /* "OM3I" */
