@@ -85,6 +85,10 @@ the behavior under test. Label the Border helper's own optional picture-mode cal
 exactly zero executions when all Borders are off. This directly tests the no-extra-read contract rather
 than a fixed total of unrelated camera polls; no Border processing logic changes.
 
-Do not treat the initial run as a full-suite pass or distribute its candidate. The follow-up must retain
-the Film Roll safety guard, pass the failed functional cases and dispatcher controls, and report the two
-independently reproduced parent timeouts explicitly.
+Do not treat the initial run as a full-suite pass or distribute its candidate. The corrected candidate passes
+all 20 follow-up checks: the failed functional cases, the dispatcher/gain/menu/logger controls, the patch
+audit and every static build check. A positive control enables a Border and confirms that the new direct
+call-site assertion catches the extra picture-mode read. The 26 Python tests pass again.
+The complete 345-case suite was not rerun after this alignment-only firmware follow-up. Its initial
+340-pass/5-failure result and the two independently reproduced parent timeouts must remain explicit in
+the handoff; do not create a green full-suite pass record or claim 345 final-build passes.
