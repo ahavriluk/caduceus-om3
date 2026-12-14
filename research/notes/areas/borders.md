@@ -1,6 +1,6 @@
 ---
 area: borders
-through: 2026-12-10
+through: 2026-12-13
 ---
 
 # Borders
@@ -8,6 +8,7 @@ through: 2026-12-10
 The Border row paints a band of the same width on all four sides of a JPEG: white at +1..+5, black at -1..-5, 0 off. Live view and the COLOR / FILM pages preview the whole band (#127). The grid's frame lines (#104 framing lines, the crops' aspect lines) share the grid code and are filed here too. The newest release, v0.41-beta9 (b9.1), has the photo border and the thin frame-line preview. The band preview is on `feature/border-127` (PR #136).
 
 ## Now
+- The fork's no-extra-picture-mode-read regression counts `bl_gv_pm` directly, not the stock screen's scheduling-sensitive total (emulator investigation, [tester-kit follow-up](../2026-12-13-video-dispatcher-tester-kit.md)).
 - The Border byte is slot +50 (LOOKS / EDITS record +48), Frame's old byte, -5..+5. Older builds read a black border as none (camera-tested, [black borders](../2026-11-18-black-borders-one-border-row-5-5.md)).
 - `bd_run` paints the border on the finished picture through the Soft Focus route (flag 0x80). B = max(1, S 983 L >> 16), S the photo's short side (camera-tested, [b1](../2026-11-16-photo-borders-b1-a-white-border-row.md)).
 - The border follows the camera's own ratios and the crops: `cr_bdc` cuts the painted area to the photo's ratio (camera-tested, [own ratios](../2026-11-18-the-border-at-the-camera-s-own-ratios.md)).

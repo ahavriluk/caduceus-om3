@@ -4528,7 +4528,7 @@ hx_t3:
  .asciz " ms)); longest single pause "
 hx_t4:
  .asciz " ms"
- .balign 2
+ .balign 16                       /* Film Rolls patches the first five bytes within one instruction-cache line. */
 ic_get:
  mov d0,d1
  exthu d1
@@ -23342,6 +23342,7 @@ bl_gv:
  mov 111,d0                       /* the picture mode, through the GUI's own read (ex_live's id) */
  mov sp,a0
  add 4,a0
+bl_gv_pm:
  call gui_get,[d2,d3,a2,a3],28    /* keeps d2, d3, a2, a3 */
  cmp 0,d0
  bne 9f

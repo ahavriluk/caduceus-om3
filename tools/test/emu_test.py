@@ -2957,10 +2957,10 @@ TESTS = {
         Boot('s1 wait wait ok wait count:{cm_hp}:*' + ' main+1 wait' * 8 + ' expect:count:{cm_hp}=0 menu wait wait'
              ' expect:count:{cm_hp}=1 s1 wait wait poweroff'),
     ],
-    # border preview: with no Border on any COLOR, the grid read (bl_gv) asks the GUI for no picture mode (111): a
-    # menu open and close makes the camera's own 26 reads, as stock on om-emu 88e6502 (with the extra read: 52).
+    # With no Border on any COLOR, bl_gv must make no extra picture-mode read. Count its own call site, not the
+    # camera's independent shooting-screen polls, whose total varies with the session's scheduling.
     'border-preview-grid-read-asks-only-what-it-needs': [
-        Boot('s1 wait wait count:{gui_get}:6f menu wait wait menu wait wait expect:count:{gui_get}=26 poweroff'),
+        Boot('s1 wait wait count:{bl_gv_pm}:* menu wait wait menu wait wait expect:count:{bl_gv_pm}=0 poweroff'),
     ],
     'color-wheel-dial-label-follows-the-page': [
         Boot(WHEEL_PAGE_LABELS),

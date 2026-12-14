@@ -1377,6 +1377,7 @@ IB_SRC = HERE / 'src' / 'isoblock.s'           # Film ISO's card code, OM3MOD/CO
 
 def make_frblock(out, sy, frtag):
     """Film Rolls on the card: its card files and include files, then frblock.s linked as a card code file."""
+    assert (sy['ic_get'] & 15) <= 11, f"Film Roll hook crosses a cache line: {sy['ic_get']:#x}"
     # constants the block adds together (gas needs their values, not symbols), from the firmware's own link
     (out / 'frsyms.inc').write_text(''.join(f'.set {k}, {sy[k]:#x}\n' for k in ('FV0', 'NF')))
     (out / 'FILMROLL').mkdir(exist_ok=True)

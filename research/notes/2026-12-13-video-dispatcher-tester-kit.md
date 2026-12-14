@@ -1,7 +1,7 @@
 ---
 date: 2026-12-13
 status: emulator
-areas: [video]
+areas: [video, borders]
 branch: feature/video-sharpening-toggle
 ---
 
@@ -67,3 +67,24 @@ The package unit tests cover explicit marker inclusion, no implicit logging in o
 
 Final build/source hashes, complete suite results, package reproduction and extraction checks are supplied in
 the local handoff's TEST-RESULTS.txt. None proves actual video pixels, timing, all-format coverage or camera safety.
+
+### Full-suite follow-up
+
+The initial complete run was not green: 340 of 345 passed. Two Film Roll tests exposed a source-sync layout
+regression: `ic_get` was at `0x60f4b42c`, so its five-byte runtime patch crossed a 16-byte instruction-cache line.
+The card loader correctly refused it with status 3, disabling the end-of-roll slip. The unchanged parent
+installs that hook and shows the slip in the same emulator. Align `ic_get` to 16 bytes and reject unsafe
+alignment at build time; keep the loader's safety check and the existing functional tests unchanged.
+The grain-tile (600 s) and shading (300 s) model checks also time out on an isolated, unchanged parent build,
+with one worker; they are not green results and are not classified as feature passes.
+
+The old Border test counted all native picture-mode reads and expected exactly 26; the candidate gave 27.
+Caller traces of parent, synchronized fork, diagnostic and aligned builds show the same native caller
+`0x61234be1`, with identical counts under that trace. That total mixes stock shooting-screen polling with
+the behavior under test. Label the Border helper's own optional picture-mode call `bl_gv_pm` and require
+exactly zero executions when all Borders are off. This directly tests the no-extra-read contract rather
+than a fixed total of unrelated camera polls; no Border processing logic changes.
+
+Do not treat the initial run as a full-suite pass or distribute its candidate. The follow-up must retain
+the Film Roll safety guard, pass the failed functional cases and dispatcher controls, and report the two
+independently reproduced parent timeouts explicitly.
