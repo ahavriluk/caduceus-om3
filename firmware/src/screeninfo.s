@@ -33,6 +33,16 @@
 /* si_upd <- .hook_si (jmp; the updater's frame: `this` at (12,sp), item buffers at (slot,sp)). d0 / d1 / a0 / a1 are
  * free here (the stock code reloads them); d2 / d3 / a2 / a3 are kept (saved and restored). */
 si_upd:
+ movm [d2,d3,a2,a3],(sp)          /* #167: the level line (level.s hz_upd) first, before this hook's gates: from */
+ add -8,sp                        /* switch-on, films or not; a0 = variable 60's buffer, (76,sp) of the updater */
+ mov mdr,d0
+ mov d0,(4,sp)
+ mov (24 + 76,sp),a0
+ call hz_upd,[d2,d3,a2,a3],40
+ mov (4,sp),d0
+ mov d0,mdr
+ add 8,sp
+ movm (sp),[d2,d3,a2,a3]
  movbu (cr_rch),d0                /* crop83-2: the crop set at start-up kept (crop.s cr_chk), before this hook's gates */
  cmp 0,d0
  beq 0f
@@ -382,7 +392,7 @@ si_ok:
 si_pend:
  .byte 0
  .balign 4
-.section .ext11,"ax"               /* rebuilt lists share section 6; leave upstream's full .ext15 unchanged */
+.section .ext15,"ax"               /* section 6: keep the rebuilt lists in the checked reserve after .ext11 filled */
  .balign 4
 si_rows0:                         /* build.py: the pages' item records (28 B: the stock four, then ours) */
  .space 28 * (5 + SI_K)
@@ -393,7 +403,6 @@ si_rows2:
 si_rend:
  .balign 4
 
-.section .ext11,"ax"               /* s3: .ext12 is full (v0.40-beta); the row lists sit in .ext11's tail */
  .balign 4
 si_ord0:                          /* build.py: the pages' row lists (u16 setting ids) */
  .space 2 * (5 + SI_K)
@@ -417,7 +426,7 @@ si_str:
 1:
  jmp cr_str
 
-.section .ext11,"ax"               /* rt1 (with Film Rolls): si_tab beside the row lists; si_upd reads it by its address */
+.section .ext11,"ax"               /* si_upd reads si_tab by its address */
 
 /* Item fields (om-emu, stock 1.1, rear screen; each byte as Image Only leaves it: 0). Slots: var 38 (4,sp),
  * var 33 (88,sp), var 32 (80,sp), var 34 (8,sp), var 31 (72,sp). */

@@ -1,10 +1,9 @@
 <h1 align="center">Caduceus for OM-3</h1>
 
-> **Unofficial local diagnostic kit: video-trace alpha.3.** This is **not a confirmed video sharpening fix**.
-> Alpha.1 / alpha.2 received no-effect recording reports. This candidate observes the earlier native dispatcher,
-> includes startup samples, and automatically includes the debug marker in generated card files.
-> Read [TESTING.txt: safety, installation, logs and rollback](releases/v0.41.1-video-trace-alpha.3/TESTING.txt).
-> The launchers select this local candidate explicitly. Nothing here establishes camera safety or recorded-video Off.
+> **Unofficial diagnostic prerelease: video-trace alpha.4.** This is **not a confirmed video sharpening fix**.
+> This build updates the fork to upstream `main` at `76af19c` and retains the dispatcher trace and automatic debug marker.
+> Read [TESTING.txt: safety, installation, logs and rollback](releases/v0.42-beta-video-trace-alpha.4/TESTING.txt).
+> The launchers select this diagnostic build explicitly. Camera safety and recorded-video Off remain unverified.
 
 <p align="center"><strong>Film looks and a color editor, built into the OM SYSTEM OM-3.</strong></p>
 
@@ -22,7 +21,7 @@
 </p>
 
 <p align="center">
-  Upstream stable base: <b>v0.41.1</b> (2026-12-12); local diagnostic kit: <b>video-trace alpha.3</b>
+  Based on upstream <b>main at 76af19c</b>; fork diagnostic prerelease: <b>video-trace alpha.4</b>
 </p>
 
 ## What it does
@@ -34,7 +33,7 @@ photos.
   sims.
 - **A color editor on the camera:** Color Mix, RGB curves, and a color wheel with hue, saturation, and lightness for 12
   colors. Also split toning, a five-point tone curve with Blacks and Whites, WB compensation, Sharpness, Noise Filter,
-  Shading, Glow / Clarity, Halation, Film Grain, Border, and Channel Swap for false-color looks such as infrared film.
+  Shading, Clarity / Glow, Halation, Film Grain, Border, and Channel Swap for false-color looks such as infrared film.
 - **Looks in live view:** you see each change while you make it, the whole Border included.
 - **Crop modes:** XPan (65:24), 21:9, and 5:4, with frame lines in live view.
 - **A film's own ISO:** a film can carry its own ISO (L80 to 102400), set in LookLab.

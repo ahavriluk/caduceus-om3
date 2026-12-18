@@ -25,7 +25,7 @@ Efforts are estimates from what we know of the firmware today.
 - **Changes kept per film** (`*` = changed, hold OK = back to as built); each custom mode keeps its own copy.
 - **Live view** shows the look, the whole Border included. Photos only: video keeps the camera's normal look.
 - **Film in the photo:** each JPEG taken on a FILM has the film's name and the whole recipe as a short code in its EXIF
-  (om3.2 from v0.41: the curves, mix and grain too); LookLab opens it as a film ([`docs/PHOTO_CODE.md`](PHOTO_CODE.md)).
+  (om3.2 from v0.41: the curves, mix and grain too; Channel Swap and the B&W choices on `feature/photo-code-4`, camera-tested 2026-12-14); LookLab opens it as a film ([`docs/PHOTO_CODE.md`](PHOTO_CODE.md)).
 - **One films file:** LookLab's Save to card writes `OM3MOD/FILMS.BIN` (films, names, curves, grain, radius, swap,
   ISOs); swapping cards swaps the films.
 - **Creative Dial:** each of the four positions can be set to COLOR and keep its own film.
@@ -44,6 +44,7 @@ Efforts are estimates from what we know of the firmware today.
 | Color Mix and RGB curves | Shape colour and tone like a film lab: each colour's strength and hue, and a tone curve per channel. | Medium | **Done (v0.30)** | Two Picture Mode rows; the 20 films regraded with them; in LookLab too. |
 | Film grain: size, colour speckle, by brightness | Film grain depends on the stock: size, colour and where it shows. | Medium | **Done (v0.40)** | Our own colour grain, strength 1–5, and a Grain Size row; round clumps with fewer repeats from v0.40.1; smoother colour grain with less red-green, made faster, from v0.40.2. |
 | False colour (infrared film) | Aerochrome and other infrared films swap colours: green foliage turns red, blue skies purple. | Medium | **Done (v0.41)** | Channel Swap row (Off, R-G, G-B, R-B, GBR, BRG) before the film's Color Mix; per film from LookLab (`CURVES.BIN` v2 byte 19). |
+| Black and white film | Tri-X, HP5 and other black and white stocks, with the coloured filters film photographers use. | Medium | **Camera-tested** (feature/color-processing) | B&W, B&W Yellow, Orange, Red, Green on the Channel Swap row: every channel the same grey from the film's Color Mix; grey Halation and grain; per film from LookLab. |
 | Five-point tone curve | Film's toe and shoulder: lifted or deep blacks, soft whites. | Medium | **Done (v0.41)** | Blacks and Whites as the ends of the Highlight & Shadow curve (Sh / Hi, Mid, Blk / Wht pages). |
 | Faster grain with Glow | Grain plus glow cost about 3 s per photo and blocked burst shooting. | Medium | **Done (v0.25)** | Grain from the image processor's texture route: as fast as no grain, with Glow / Clarity and Shading. |
 

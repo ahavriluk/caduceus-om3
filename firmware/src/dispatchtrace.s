@@ -18,7 +18,7 @@ vd_gate:
  movbu (16,a1),d0
  jmp vd_back
 
-.section .ext11,"ax"
+.section .ext15,"ax"              /* section 6, behind the existing readiness gate */
  .set VD_N, 16
  .set VD_ROW, 40
  .set VD_HEAD, 64

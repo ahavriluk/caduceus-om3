@@ -1,5 +1,5 @@
 import { bendSplit } from './split';
-import { mixIsFlat, mixMatrix, withSwap } from './curves';
+import { isBwSwap, mixIsFlat, mixMatrix, withSwap } from './curves';
 // Approximate look preview on 8-bit sRGB images (Canvas 2D, CPU). A rough port of the repo's desktop sim
 // (sim/pipeline.py ColorEngine + grain, sim/film.py WB / tone levels / mono, sim/library_preview.py bloom), applied to
 // already-rendered JPEGs instead of raw files, so it is an approximation of an approximation: good for direction
@@ -36,6 +36,28 @@ export const OM3_CAL = {
   contrast: [0, -0.0042, -0.0216, -0.0039, 0.0053, 0.0265, 0.0442, 0.0684, 0],
 };
 export type SectorCal = Pick<typeof OM3_CAL, 'gainPos' | 'gainNeg' | 'hueDown' | 'hueUp' | 'light'>;
+/** #172 (2026-12-15, camera-tested): how far the OM-3 turns each colour per Hue step, in the preview's degrees (the
+ *  Cb / Cr angle), at the colour's own hue (Hue -, Hue +). Measured from one RAW photo of a 48-hue screen target
+ *  developed in the camera per setting (research/hue-steps). 'flat': firmware up to v0.41 (raw 1000 a step for every
+ *  colour); 'even': from v0.42 every colour turns 6 degrees a step (30 at +-5), by the firmware's hue table. */
+export const OM3_HUE_FLAT: [number, number][] = [[7.60, 6.94], [8.16, 8.76], [5.84, 7.88], [5.60, 5.98], [7.57, 7.46],
+  [6.95, 7.01], [8.63, 7.56], [7.08, 7.29], [6.45, 8.14], [5.58, 5.56], [6.61, 6.53], [7.08, 6.84]];
+export const OM3_HUE_EVEN = 6;
+export type HueSteps = 'flat' | 'even';
+let hueSteps: HueSteps = 'even';
+/** The firmware's hue steps the OM-3 preview follows (LookLab's Export > Firmware: v0.42 or later = 'even'). */
+export const setHueSteps = (h: HueSteps) => { hueSteps = h; };
+export const hueStepsNow = (): HueSteps => hueSteps;
+/** OM3_CAL with the hue of firmware h. 'flat' is OM3_CAL itself (the preview the films were graded on). 'even': every
+ *  colour turns OM3_HUE_EVEN degrees a step, both directions, as the camera does from v0.42 (test 4: about 30 at +-5). */
+export function om3Cal(h: HueSteps = hueSteps): SectorCal {
+  if (h === 'flat') return OM3_CAL;
+  return { ...OM3_CAL, hueDown: OM3_CAL.hueDown.map(() => OM3_HUE_EVEN), hueUp: OM3_CAL.hueUp.map(() => OM3_HUE_EVEN) };
+}
+/** #172: a look's Hue numbers for the even-step firmware that turn each colour as far as hue did on the flat one
+ *  (camera numbers, -5..5; 0 stays 0). */
+export const hueToEven = (hue: number[]) => hue.map((v, k) => (v ? Math.max(-5, Math.min(5,
+  Math.sign(v) * Math.max(1, Math.round(Math.abs(v) * OM3_HUE_FLAT[k][v < 0 ? 0 : 1] / OM3_HUE_EVEN)))) : 0));
 const L_LUT = [-300, -250, -200, -150, -100, -50, -25, 0, 25, 50, 100, 150, 200, 250, 300];
 const WB_STEP = 0.015, CONTRAST_STEP = 0.035;
 const BLOOM_SHARE = [0.08, 0.14, 0.2, 0.27, 0.35];
@@ -158,7 +180,7 @@ function blurredCopy(src: Float32Array, w: number, h: number, sw: number, sigma:
 /** camera 'om3' (Caduceus for OM-3): hue turns toward the clockwise neighbour (OM-3 camera-tested direction), no
  *  noise filter preview; glow / clarity (v0.20) and the profile's Sharpness and Shading (vignette) are previewed. */
 /** `quiet`: leave lastHalation as it is (the small pictures of your own photos, so the editor's note follows the big one). */
-export interface PreviewOptions { advice: boolean; camera?: 'ep7' | 'om3'; crop?: CropRect; quiet?: boolean }
+export interface PreviewOptions { advice: boolean; camera?: 'ep7' | 'om3'; crop?: CropRect; quiet?: boolean; hueSteps?: HueSteps }
 /** OM-3 Image Aspect (preview): the part of the photo the camera keeps, centred, as the camera's JPEG sizes (4:3 = the
  *  whole photo; crops of the 5184 x 3888 frame: 3:2 5184 x 3456, 16:9 5184 x 2920, 1:1 3888 x 3888, 3:4 2912 x 3888, and
  *  v0.40's 5:4 4864 x 3888, XPan 5184 x 1920, 21:9 5184 x 2224; research/border/model.py). The look is made on the whole
@@ -214,7 +236,7 @@ export function renderLook(src: ImageData, dst: ImageData, look: Look, opt: Prev
   // 2. contrast advice + the look's tone (luminance), 3. 12-sector colour engine, 4. mono
   const con = opt.advice ? look.advice.contrast ?? 0 : 0;
   const tl = !toneIsZero(look.tone) || con ? previewToneLut(look.tone, 1024, con ? (om3 ? om3ContrastCurve(con) : contrastCurve(con)) : undefined) : null;
-  const lut = sectorLut(om3 ? look.hue.map((v) => -v) : look.hue, look.light, !mono ? look.sat : new Array(12).fill(0), om3 ? OM3_CAL : undefined);
+  const lut = sectorLut(om3 ? look.hue.map((v) => -v) : look.hue, look.light, !mono ? look.sat : new Array(12).fill(0), om3 ? om3Cal(opt.hueSteps) : undefined);
   const mf = look.advice.mono_filter;
   let mw: [number, number, number] = MONO_W.none;
   if (mono && mf) {
@@ -249,7 +271,7 @@ export function renderLook(src: ImageData, dst: ImageData, look: Look, opt: Prev
   if (om3 && (look.split || look.rgb)) bendSplit(img, n, look.split, OM3_CAL.split, look.tone_balance ?? 0, look.rgb);   // OM-3 v0.26 split toning (the camera bends its gamma curves); v0.28 Tone Balance; RGB curves
   // OM-3: Sharp and Film Grain are part of the camera's development, before Glow (Soft Focus), Halation, Shading, Border
   if (om3) om3Sharp(img, w, h, look.advice.sharpness ?? 0);
-  if (om3 && look.film_grain) om3Grain(img, w, h, look.grain_strength ?? GRAIN_STRENGTH[Math.min(3, look.film_grain)], look.grain_size ?? 2);
+  if (om3 && look.film_grain) om3Grain(img, w, h, look.grain_strength ?? GRAIN_STRENGTH[Math.min(3, look.film_grain)], look.grain_size ?? 2, isBwSwap(look.swap));   // black and white: grey grain
   // 5. bloom / halation (Soft Focus blend of a 160-px-wide blurred copy) or clarity (large-radius local contrast)
   const e = look.effect;                     // OM-3 v0.20: glow (no colour) and clarity too
   if (e && e.strength >= 1) {
@@ -273,7 +295,7 @@ export function renderLook(src: ImageData, dst: ImageData, look: Look, opt: Prev
       }
     }
   }
-  const hal = om3 && look.halation ? om3Halation(img, w, h, look.halation, look.halation_radius ?? 0) : null;
+  const hal = om3 && look.halation ? om3Halation(img, w, h, look.halation, look.halation_radius || 2, isBwSwap(look.swap)) : null;   // menu-order: Bloom (0) runs as Medium, as the camera; black and white: a grey glow
   if (!opt.quiet) lastHalation = hal;   // OM-3 v0.28: after the Soft Focus blend, as the camera
   // 6. OM-3 Shading and Border (the camera's passes on the finished photo); grain (E-P7: Olympus xorshift32 luma grain)
   if (om3 && look.vignette) om3Shading(img, w, h, look.vignette);
@@ -337,7 +359,7 @@ const HL = { T: 200, K: 900, BLUR: 3, BLUR2: 10, MIX: 128, GMAX: [0, 43, 78, 113
  *  and spread each cell's glow outward, keeping the peak (it falls to 10 % at 32 / 64 / 128 px); D is the fall per
  *  cell (/256), GAIN Medium's edge glow matched to Bloom's. Bloom (0) is v0.40's pass, as before. */
 const HR = { D: [0, 81, 144, 192], GAIN: 66 };
-function om3Halation(img: Float32Array, w: number, h: number, level: number, radius = 0): 'off' | 'none' | 'done' {
+function om3Halation(img: Float32Array, w: number, h: number, level: number, radius = 0, grey = false): 'off' | 'none' | 'done' {
   const sc = FULL_WIDTH / w, Wc = FULL_WIDTH, Hc = Math.round(h * sc);
   const GW = Math.ceil(Wc / 64), GH = Math.max(1, Math.ceil(Hc / 64));
   const E = new Float64Array(GW * GH), Bs = new Float64Array(GW * GH), N = new Float64Array(GW * GH);
@@ -446,7 +468,7 @@ function om3Halation(img: Float32Array, w: number, h: number, level: number, rad
     let Y = 0.299 * r + 0.587 * gg + 0.114 * b, Cb = -0.168736 * r - 0.331264 * gg + 0.5 * b, Cr = 0.5 * r - 0.418688 * gg - 0.081312 * b;
     const c = (g * lerp(Wt, cx, cy)) / 256;
     Y += ((255 - Y) * g * HL.KY) / 65536;
-    Cb = Math.max(-128, Math.min(127, Cb + (c * HL.KCB) / 256)); Cr = Math.max(-128, Math.min(127, Cr + (c * HL.KCR) / 256));
+    if (!grey) { Cb = Math.max(-128, Math.min(127, Cb + (c * HL.KCB) / 256)); Cr = Math.max(-128, Math.min(127, Cr + (c * HL.KCR) / 256)); }   // black and white: no colour (firmware hl_c0)
     img[q] = clamp01((Y + 1.402 * Cr) / 255); img[q + 1] = clamp01((Y - 0.344136 * Cb - 0.714136 * Cr) / 255); img[q + 2] = clamp01((Y + 1.772 * Cb) / 255);
   }
   return 'done';
@@ -589,9 +611,10 @@ function grainTile(size: number): Float32Array[] {
   grainTiles.set(size, t);
   return t;
 }
-function om3Grain(img: Float32Array, w: number, h: number, strength: number, size: number) {
+function om3Grain(img: Float32Array, w: number, h: number, strength: number, size: number, grey = false) {
   if (!strength) return;
-  const gy = GRAIN_GAIN[Math.min(5, strength)] / 1024, gc = 0.86 * 0.4375 * gy, tiles = grainTile(Math.max(1, Math.min(3, size)));
+  // black and white (grey): the firmware's grey tile (tg_own + 8), no Cb / Cr
+  const gy = GRAIN_GAIN[Math.min(5, strength)] / 1024, gc = grey ? 0 : 0.86 * 0.4375 * gy, tiles = grainTile(Math.max(1, Math.min(3, size)));
   const sc = Math.max(1, FULL_WIDTH / Math.max(w, h));   // camera pixels per preview pixel
   // per plane: the mean of the tile over each preview pixel's footprint (rows summed, then a running sum along the row)
   const field = (t: Float32Array, TW: number, TH: number, k: number, ky = k) => {

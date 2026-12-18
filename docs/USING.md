@@ -42,27 +42,23 @@ The rows under Picture Mode change the film (or the COLOR) you're on, straight a
 
 | Row | What it does |
 |---|---|
-| **Color Mix** | Red, green and blue as dots on a ring: the rear dial makes the chosen colour stronger or weaker (Sat), the front dial turns it toward its neighbour (Hue), −7 to +7; **INFO** picks the colour. Greys stay grey. Photos only. |
-| **RGB** | A tone curve for each of red, green and blue, five points from black to white: the front dial picks the point, the rear dial moves it (−7 to +7); **INFO** picks the colour. Photos only. |
+| **Tone Curve** (Highlight & Shadow) | A five-point tone curve, then a curve for each of red, green and blue. It opens on **Tone**, the five-point curve: the front dial picks a point, from black to white (Blacks, Shadows, Midtones, Highlights, Whites), and the rear dial moves it (−7 to +7). On Blacks and Whites plus lifts the blacks or brightens the whites, minus deepens or softens them. **INFO** steps on to **Red**, **Green** and **Blue**, which work the same way, and back to Tone; the colour curves are for photos only. Until the next release the red, green and blue curves had their own **RGB** row, and INFO stepped the five-point curve through Sh / Hi, Mid and Blk / Wht pages. |
 | **Color wheel (HSL)** | The colour wheel: change each colour's saturation, hue and brightness, and split toning (see below). |
 | **Split toning** | From v0.41: its own row. A bar for the tint's colour, **Shadows**, **Balance** and **Highlights**; **INFO** steps them. Shadows and Highlights each tint the dark or the bright parts toward one colour (front dial: the colour, rear dial: the strength, 0 to 10, 0 = off). On **Balance** the rear dial moves where the two meet (−5 to +5). |
+| **Color Mix** | Red, green and blue as dots on a ring: the rear dial makes the chosen colour stronger or weaker (Sat), the front dial turns it toward its neighbour (Hue), −7 to +7; **INFO** picks the colour. Greys stay grey. Photos only. |
+| **Channel Swap** | From v0.41: Off, R-G, G-B, R-B, GBR or BRG. Swaps the camera's colour channels before the film's Color Mix, for false-colour looks such as infrared film (with R-G, green leaves turn red). In test builds after v0.41.1 also black and white: B&W, B&W Yellow, Orange, Red and Green. Photos only. See [Channel Swap](#channel-swap-from-v041). |
 | **WB Compensation** | Shifts the colour balance: A–B (amber to blue) and G–M (green to magenta), −7 to +7. It is the camera's own WB compensation for the film's white balance mode, so the super control panel's White Balance screen shows the same value. Press **OK** to open the camera's own grid; **MENU** or **OK** brings you back. |
-| **Highlight & Shadow** | From v0.41: a five-point tone curve. **INFO** steps its pages: **Sh / Hi** (shadows and highlights), **Mid** (midtones) and **Blk / Wht** (Blacks and Whites, −7 to +7: plus lifts the blacks or brightens the whites, minus deepens or softens them). All five values show in the top line. |
 | **Contrast** | The camera's own contrast. |
 | **Sharpness** | −5 = off, −4 to −1 softer, 0 the camera's normal, +1 and +2 crisper. |
-| **Noise Filter** | Off, Low, Std or High. On a COLOR without a film, a "*" shows when it differs from the camera's own Noise Filter setting. |
-| **Vignette Correction** | Off = the lens's natural darker corners. On = the camera corrects them. |
-| **Shading** | Darker or lighter corners, as an effect. |
-| **Glow Effect** | +1 to +5 adds a soft glow. −1 to −5 adds Clarity (crisper local contrast). 0 = off. |
-| **Halation Effect** | 0 to 5: a red-orange glow around bright lights, as on cinema film (CineStill). Works with or without Glow; fades out in bright daylight scenes. The halo fades away from the light. Saving takes a little longer with it on (much less since v0.30.3, and less again since v0.40-beta3). |
-| **Halation Radius** | From v0.40.3-beta: Bloom (the halo above, the default), Tight, Medium or Wide: how far the glow spreads from bright lights (about 32, 64 and 128 pixels), separate from its strength. Each film keeps its own. LookLab shows it in the preview, and from v0.41 it comes with your films from LookLab too. |
-| **Film Grain Effect** | Off, Low, Med or High. Added in colour, with no extra wait after the photo. From v0.40-alpha: our own colour grain, Off and 1 to 5 (a film's Low / Med / High become 2 / 3 / 5); highlights stay white and Halation keeps its glow. |
-| **Grain Size** | From v0.40-alpha: Fine, Medium or Coarse, for Film Grain. From v0.40.1 the clumps are round, with fewer repeats; from v0.40.2 the colour speckle is smoother, with less red-green. |
+| **Corrections** | One page, two values. **Noise Filter** (front dial): Off, Low, Std or High. On a COLOR without a film, a "*" shows when it differs from the camera's own Noise Filter setting. **Vignette** (rear dial): Off = the lens's natural darker corners, On = the camera corrects them. Until the next release each had its own row. |
+| **Shading** | The camera's own Shading setting, −5 to +5: darker or lighter corners, as an effect. |
+| **Clarity / Glow** | One page, one value (either dial). +1 to +5 adds a soft glow. −1 to −5 adds Clarity (crisper local contrast), which live view does not show. 0 = off. |
+| **Halation** | One page, two values. **Strength** (rear dial), 0 to 5: a red-orange glow around bright lights, as on cinema film (CineStill). Works with or without Glow; fades out in bright daylight scenes. The halo fades away from the light. Saving takes a little longer with it on (much less since v0.30.3, and less again since v0.40-beta3). **Radius** (front dial): Tight, Medium or Wide, how far the glow spreads (about 32, 64 and 128 pixels). Each film keeps its own. Until the next release Radius had its own row and a fourth setting, Bloom; a film set to Bloom now uses Medium. |
+| **Film Grain** | One page, two values. **Strength** (rear dial): our own colour grain, Off and 1 to 5 (a film's Low / Med / High become 2 / 3 / 5); highlights stay white and Halation keeps its glow. Added in colour, with no extra wait after the photo. **Size** (front dial): Fine, Medium or Coarse. Until the next release Size had its own row. |
 | **Border** | −5 to +5, the same width on every side: minus is black, plus is white, 0 is off. JPEG only: the photo keeps its size and the border covers its outer edge; RAW is untouched. From v0.41 live view shows the whole band, on the rear screen and in the viewfinder, and on the COLOR / FILM pages; the grid stops at it. Not in video. |
-| **Channel Swap** | From v0.41: Off, R-G, G-B, R-B, GBR or BRG. Swaps the camera's colour channels before the film's Color Mix, for false-colour looks such as infrared film (with R-G, green leaves turn red). Photos only. See [Channel Swap](#channel-swap-from-v041). |
 
-The rows come five to a page in this order, as the camera works on a photo: the film and its colour, then white
-balance and tone, then detail, lens and light effects, then grain, the border and (from v0.41) Channel Swap. The 20 film sims have their own Color Mix and RGB
+The rows come five to a page in the order of Lightroom's and Camera Raw's panels: white balance and tone, then the
+curves and colour, then detail and lens, then the effects and the border. The 20 film sims have their own Color Mix and RGB
 curves once the camera has taken `CURVES.BIN` (from v0.30); changing them on a film gives it a "*" like any other row.
 
 <!-- picture: the Picture Mode rows for one film -->
@@ -71,9 +67,8 @@ curves once the camera has taken `CURVES.BIN` (from v0.30); changing them on a f
 
 1. Go to the **color wheel** row and open it.
 2. The **H / S / L bar** under the wheel shows the chosen colour's **Hue**, **Saturation** and **Lightness** together.
-   **INFO** steps between them.
-3. The **front dial** picks the colour, the **rear dial** sets the value. Past the first colour the front dial reaches
-   **all colours at once** ("Sat. All"), to change every colour's saturation together.
+   It opens on **Hue**; **INFO** steps Hue → Saturation → Lightness.
+3. The **front dial** picks the colour, the **rear dial** sets the value.
 
 The 12 colours run clockwise from Yellow at 12 o'clock: Yellow, Orange, Orange-red, Red, Magenta, Violet, Blue,
 Blue-cyan, Cyan, Green-cyan, Green, Yellow-green.
@@ -329,6 +324,27 @@ such as infrared film: with **R-G**, green leaves turn red and red things turn g
 - A film made in LookLab can carry its own swap (under Color Mix): picking the film sets the row. A swap you change on
   the camera stays until the film is picked again or the Mix row is reset.
 
+**Black and white** (test builds after v0.41.1): after BRG come **B&W**, **B&W Yellow**, **B&W Orange**, **B&W Red** and
+**B&W Green** (on the strip `B&W`, `BWY`, `BWO`, `BWR`, `BWG`), like the colour filters of the camera's Monochrome
+mode. B&W keeps each colour's natural brightness; Yellow darkens blue skies a little, Orange more, Red a lot (lighter
+skin and reds); Green lightens leaves and darkens reds.
+
+- The film's Color Mix still works first, as a colour filter of your own; the curves, contrast and split toning (a
+  warm or cool tint on the greys) work as usual. The colour wheel has no colour left to change.
+- Halation glows grey and Film Grain is grey on a black and white film.
+## The look in the photo's XMP (test builds after v0.41.1)
+
+The camera writes the settings a JPEG was shot with on COLOR 1–4 into the photo's XMP (`cad:` fields: the film's
+number and name, the three colour wheels as 12-number lists, tone, white balance, Glow / Clarity, Border, NR,
+VigFix, Grain, Sharp, split toning, Halation, Tone Balance and the film's WB; the list is in `docs/FORMATS.md`, "XMP
+fields"). Unlike the photo code, they are plain text, so photo apps that read XMP can show them, and they are there
+for COLOR's own settings too. RAW files don't get them. LookLab's **Open…** takes such a photo. To see the fields in
+exiftool by name:
+
+```
+exiftool -config docs/caduceus-xmp.config -XMP-cad:all photo.jpg
+```
+
 ## Questions
 
 ### Experimental video sharpening Off
@@ -345,7 +361,7 @@ slider is not changed.
 
 This is an **experimental, camera-unverified** feature. Emulator tests exercise the checkbox, persistence, and
 native gain/packed-parameter output, not actual recorded image quality or every video format. See the
-[diagnostic alpha.2 instructions](../releases/v0.40.3-video-sharpening-alpha.2/NOTES.md) before considering a camera test.
+[alpha.4 tester procedure](../releases/v0.42-beta-video-trace-alpha.4/TESTING.txt) before considering a camera test.
 
 **Camera report, 2026-12-01:** alpha.1's checkbox is visible, but a tester's Natural-profile recordings in video
 dial mode at Sharpness +2 were unchanged with Off selected. Alpha.1 is not a confirmed working video-Off fix.
@@ -358,9 +374,9 @@ recording, another half-press/release writes the collected request/setting/gain 
 No file writes or waits are introduced in the image worker. Counters include live view, are sampled under a
 non-waiting lock and do not identify encoded recording frames. Follow the alpha.2 procedure for separate logs.
 
-**Local dispatcher-trace alpha.3** observes before kind/format routing and retains calls after section 6 is ready,
-including calls before the first log. Its generated card files include `OM3MOD/DEBUG.TXT` automatically. Follow
-[TESTING.txt](../releases/v0.41.1-video-trace-alpha.3/TESTING.txt), not the older manual marker setup.
+**Dispatcher-trace alpha.4** retains alpha.3's observer before kind/format routing, including calls after section 6
+is ready but before the first log. Its generated card files include `OM3MOD/DEBUG.TXT` automatically. Follow
+[TESTING.txt](../releases/v0.42-beta-video-trace-alpha.4/TESTING.txt), not the older manual marker setup.
 `VIDEO DISPATCH (s3)` rows record input metadata and the route decoded from the unchanged native switch;
 `incoming O8` is before dispatch, not final gain. The older `VIDEO SHARPENING (s2)` gain summary remains separate.
 This adds diagnostic coverage only. It does not force gain on a bypassed route or claim recorded video is fixed.

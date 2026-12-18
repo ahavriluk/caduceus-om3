@@ -13,10 +13,10 @@
  * When: the readout (916 + slice) on the row's pages goes through tn_get, whose dial-label call (vl_s) goes through
  * st_vl -> st_rd first (only with the films in, nothing at start-up), as ed_get's hb_rd on the colour wheel row. st_rd
  * joins the bar only when something on it changed, into the H / S / L bar's buffer not on screen (hb_b0 / hb_b1),
- * points GDESC at it and writes its 13 colours into palette 62's entries 108..120 (the bar's slots; each one's new
- * picture makes the other's key stale: hb_key, st_key). hb_gsel gives GDESC back to the camera on any page change. */
-.section .ext15,"ax"
-                                  /* (its tables: bars.inc, in hbar.s: ST_WORST, ST_NONE, st_gid, st_tx, st_ctab (in .ext13 since v0.41-a5); the
+ * points GDESC at it and publishes its colours (hvbars.s hv_split; each one's new picture makes the other's key
+ * stale: hb_key, st_key). hb_gsel gives GDESC back to the camera on any page change. */
+.section .ext11,"ax"                /* (feature/menu-order: from .ext15, for room there) */
+                                  /* (its tables: bars.inc, in hbar.s: ST_WORST, ST_NONE, st_gid, st_tx; the
                                    * swatch column and the slider marks are the H / S / L bar's, hb_swr / hb_mk) */
 .set ST_F, 48                     /* st_rd's frame */
  .balign 4
@@ -25,7 +25,7 @@ st_key:                           /* what the bar on screen shows (st_rd's key),
 st_boff:                          /* sp_all -> st_tset: P offset of the Tone Balance byte just written */
  .long 0
 st_v:                             /* Shadows colour (ST_NONE: no tint), Highlights colour, the page mode (0 Shadows, */
- .byte 0, 0, 0, 0                 /* 1 Highlights, 2 Balance) */
+ .byte 0, 0, 0, 0                 /* 1 Highlights, 2 Balance), the colour the dials are on (0..11) */
 st_fv:                            /* the three fields' value indices (S strength, Balance + 5, H strength), the boxed one */
  .byte 0, 0, 0, 0
 st_bal:                           /* 1: the row's Balance step (on the Highlights page) */
@@ -43,6 +43,10 @@ st_bv:
  movbu (st_bal),d3
  cmp 0,d3
  beq 9f
+ movhu (hb_item),d3               /* menu-order: the row pages' rear dial value (rowpages.s) */
+ MO_ROW d3, 3f
+ jmp mo_bv
+3:
  movbu (63,a2),d0
  extb d0
  cmp -5,d0
@@ -88,8 +92,10 @@ st_l:
  add 4,sp
  cmp 0,d2                         /* (before movm, which leaves the flags as they are) */
  movm (sp),[d2,d3,a2]
- bne 1f
+ bne 2f
  jmp ed_l
+2:
+ jmp mo_fl                        /* menu-order: the Balance footing: Radius / Size on our rows (rowpages.s) */
 st_r:
  movm [d2,d3,a2],(sp)
  add -4,sp                        /* the call's return slot: it would overwrite the saved d2 */
@@ -97,11 +103,10 @@ st_r:
  add 4,sp
  cmp 0,d2                         /* (before movm, which leaves the flags as they are) */
  movm (sp),[d2,d3,a2]
- bne 1f
+ bne 2f
  jmp ed_r
-1:
- mov 1,d0
- rets
+2:
+ jmp mo_fr
 
 /* st_lb: `call st_lb,[],0` -> d2 = 1 on the row's Balance step (st_bal, films in, the editor on page 6), else 0. Uses
  * d2, d3, a2 (st_l / st_r give them back: movm). */
@@ -156,6 +161,28 @@ st_kc:
 9:
  ret [],0
 
+/* st_kf <- k_set after it wrote the cursor setting (ed_info's frame: (16) the value, (20) P; a3 the editor) `call
+ * st_kf,[d2],8`: on the Split toning row's pages the editor's own two copies of the cursor take st_kc's colour: its
+ * cursor child's position (a3 + 124 -> + 94, what the front dial steps) and its current slice (a3 + 122, the child
+ * the rear dial sets). Else the next dial step lands on the other page's colour. All colours (255): left alone.
+ * Uses d0, d1, a0. */
+st_kf:
+ mov (28,sp),a0                   /* P: ed_info's (20) (a2 held the setter) */
+ movbu (AXIS,a0),d0
+ cmp 5,d0
+ bcs 9f
+ mov (24,sp),d0
+ cmp 12,d0
+ bhi 9f
+ mov (124,a3),a0
+ movhu (92,a0),d1                 /* its 13 positions: 0 all colours, 1..12 */
+ cmp 13,d1
+ bne 9f
+ movhu d0,(94,a0)
+ movhu d0,(122,a3)
+9:
+ ret [d2],8
+
 /* st_tset <- tn_set (its frame 68) when sp_all answered non-zero: 2 = Tone Balance written (st_boff) -> the wheel's
  * refresh s_cur for that byte (dirty, saved at the next half-press); else nothing, as tn_set's own exit. */
 st_tset:
@@ -193,6 +220,11 @@ st_rd:
  mov d1,(8,sp)
  mov a0,(12,sp)
  mov a1,(16,sp)
+ movbu d2,(st_v + 3)              /* tn_get's colour */
+ movhu (hb_item),d0               /* menu-order: the row pages (rowpages.s) */
+ MO_ROW d0, 2f
+ jmp pg_rd
+2:
  mov (hb_b0),d0
  cmp 0,d0
  beq 9f
@@ -302,7 +334,7 @@ st_rd:
  call hb_clamp,[],0
  add 5,d0
  movbu d0,(st_fv + 1)
- mov st_v,a1                      /* key: S colour, H colour, mode, the three values: base 13 / 13 / 3 / 11 / 11 / 11 */
+ mov st_v,a1                      /* key: S colour, H colour, mode, the three values, the dials' colour: base 13 / 13 / 3 / 11 / 11 / 11 / 12 */
  movbu (a1),d3
  mov 13,d1
  mul d1,d3
@@ -324,6 +356,10 @@ st_rd:
  mov 11,d1
  mul d1,d3
  movbu (2,a1),d0
+ add d0,d3
+ mov 12,d1
+ mul d1,d3
+ movbu (st_v + 3),d0
  add d0,d3
  mov d3,(20,sp)
  mov (st_key),d0                  /* nothing changed and the bar on screen: done */
@@ -354,7 +390,8 @@ st_rd:
  mov d0,(st_key)
  mov -1,d0                        /* the H / S / L bar's picture and colours are gone */
  mov d0,(hb_key)
- call st_spal,[d2,d3,a2,a3],20
+ mov d0,(pg_key)                  /* (and the Halation / Film Grain page's, rowpages.s) */
+ call hv_split,[d2,d3,a2,a3],48   /* the bar's colours (hvbars.s) */
 9:
  mov (4,sp),d0
  mov (8,sp),d1
@@ -362,71 +399,13 @@ st_rd:
  mov (16,sp),a1
  ret [d2,d3,a2,a3],ST_F
 
-/* st_spal: `call st_spal,[d2,d3,a2,a3],20`: the bar's 13 colours (mkstwheel.colours, from st_ctab: per colour 8 words
- * full, 25 / 50 / 75 % over grey, dark, middle, light, lighter) into palette 62's entries 108..120, in its table and on
- * the screen (GPISetPalette), as hb_spal. Uses d0, d1, a0, a1, mdr. */
-st_spal:
- movbu (st_v),d0                  /* a0 = the Shadows colour's words, a1 = the table's 108.. */
- asl 5,d0
- add st_ctab,d0
- mov d0,a0
- mov HB_PALT,a1
- mov (a0),d0                      /* 108..111: S full, over grey */
- mov d0,(a1)
- mov (4,a0),d0
- mov d0,(4,a1)
- mov (8,a0),d0
- mov d0,(8,a1)
- mov (12,a0),d0
- mov d0,(12,a1)
- mov (16,a0),d0                   /* 116, 117: S dark, middle */
- mov d0,(32,a1)
- mov (20,a0),d0
- mov d0,(36,a1)
- movbu (st_v + 2),d1              /* 118: the swatch: the page's colour (Balance: grey) */
- mov (a0),d0
- cmp 0,d1
- beq 1f
- mov (ST_NONE * 32 + st_ctab),d0
- cmp 2,d1
- beq 1f
- movbu (st_v + 1),d0
- asl 5,d0
- add st_ctab,d0
- mov d0,a0
- mov (a0),d0
-1:
- mov d0,(40,a1)
- movbu (st_v + 1),d0              /* the Highlights colour's words */
- asl 5,d0
- add st_ctab,d0
- mov d0,a0
- mov (a0),d0                      /* 112..115: H full, over grey */
- mov d0,(16,a1)
- mov (4,a0),d0
- mov d0,(20,a1)
- mov (8,a0),d0
- mov d0,(24,a1)
- mov (12,a0),d0
- mov d0,(28,a1)
- mov (24,a0),d0                   /* 119, 120: H light, lighter */
- mov d0,(44,a1)
- mov (28,a0),d0
- mov d0,(48,a1)
- mov HB_SLOT0,d0
- mov HB_NSLOT,d1
- mov hb_lobj,a0
- mov HB_PALT,a1
- calls gpi_setpal
- ret [d2,d3,a2,a3],20
-
 /* st_join: `call st_join,[d2,d3,a2,a3],64`, a1 = a stream buffer (HB_BUF bytes): st_fv's bar as mkstwheel.stream ->
  * d0 = its length; a1 kept. Each row: the swatch column (its colour rows st_gid's first row, the others hb_swr), then
  * per field its text part (st_tx) and its slider part (gradient rows st_gid's, the others hb_mk). Locals (4) y, (8)
  * st_gid (4 u16), (12..23) the 3 fields' text tables, (24..35) their slider tables, (40) the buffer, (44) the field. */
 st_join:
  mov a1,(40,sp)
- mov HB_HDR,d0                    /* 400 x 114 (HB_PAD + 64), type 11 */
+ mov HB_HDR,d0                    /* HB_W x HB_PH (HB_PAD, 64, HB_BOT clear), type 11 */
  mov d0,(a1)
  mov st_gid,d0                    /* the colour rows (the colour itself is in palette entries 108..120) */
  mov d0,(8,sp)
@@ -467,7 +446,10 @@ st_join:
                                   /* its hint (a2 / a3: clear rows), in the same design (hbar.s hint_rows) */
  clr d0
  mov d0,(4,sp)
-10:                               /* a row: the swatch column */
+10:                               /* a row: its clear part before the bar (#159: BARX), the swatch column */
+ mov BAR_PADLT,d0
+ mov BAR_PADLW,d1
+ call bar_row,[],0
  mov (4,sp),d1
  cmp HB_SWF0,d1
  bcs 11f
@@ -532,11 +514,25 @@ st_join:
  mov d0,(44,sp)
  cmp 3,d0
  bne 20b
+ mov BAR_PADT,d0                  /* the row's clear part to the picture's width (HB_W) */
+ mov BAR_PADW,d1
+ call bar_row,[],0
  mov (4,sp),d0
  inc d0
  mov d0,(4,sp)
  cmp HB_H,d0
  bne 10b
+ clr d0                           /* menu-order: HB_BOT clear rows under the bar (mkhbar.bottom_tokens) */
+ mov d0,(4,sp)
+13:
+ mov BAR_CLRT,d0
+ mov HB_W,d1
+ call bar_row,[],0
+ mov (4,sp),d0
+ inc d0
+ mov d0,(4,sp)
+ cmp HB_BOT,d0
+ bne 13b
 50:                               /* zero tokens to the end of the word */
  cmp 0,a2
  beq 60f

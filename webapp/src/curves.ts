@@ -1,6 +1,6 @@
 // Per-film R / G / B tone curves (Caduceus for OM-3, branch feature/rgb-curves, camera-tested test 4, 2026-11-15).
 // Each channel has 5 points at 0 / 25 / 50 / 75 / 100 % of the camera's 12-bit gamma output, each an offset of
-// -7..+7 steps of 48 (1.2 % of full scale). The camera bends its R, G and B gamma tables by a monotone cubic through
+// -7..+7 steps of 48 (1.2 % of full scale). The camera bends its R, G and B gamma tables by a cubic (Catmull-Rom) through
 // the points (firmware cv_prm / cv_d in st_run, in the same pass as split toning); this is the same integer maths as
 // research/rgbcurves/model.py, bit for bit. Not in LOOKS.BIN or the photo code yet: set on the camera's RGB row.
 import type { Look } from './pack';
@@ -22,11 +22,7 @@ export const hasCurves = (l: Look) => !!l.rgb && CHANNELS.some((c) => !curveIsFl
 function prm(v: number[]) {
   const Y = v.map((x) => Math.max(-CURVE_MAX, Math.min(CURVE_MAX, x)) * CURVE_STEP);
   const d = [0, 1, 2, 3].map((i) => tdiv((Y[i + 1] - Y[i]) * 4096, H[i]));
-  const m = [d[0], 0, 0, 0, d[3]];
-  for (let i = 1; i < 4; i++) {
-    const a = d[i - 1], b = d[i];
-    m[i] = a === 0 || b === 0 || (a < 0) !== (b < 0) ? 0 : tdiv(2 * a * b, a + b);
-  }
+  const m = [d[0], (d[0] + d[1]) >> 1, (d[1] + d[2]) >> 1, (d[2] + d[3]) >> 1, d[3]];   // Catmull-Rom tangents
   return { Y, A: [0, 1, 2, 3].map((i) => (H[i] * m[i]) >> 12), B: [0, 1, 2, 3].map((i) => (H[i] * m[i + 1]) >> 12) };
 }
 
@@ -67,15 +63,27 @@ export const flatMix = (): number[] => [0, 0, 0, 0, 0, 0];
 
 /** Channel Swap (the camera's Picture Mode row of that name, firmware v0.41): 1 R-G, 2 G-B, 3 R-B swap two
  *  channels, 4 GBR and 5 BRG turn the three round (absent = Off). Output channel i takes the camera's channel p[i],
- *  before the colour mix (ours = Mix x P). Kept in CURVES.BIN v2 entry byte 19. */
-export const SWAP_NAMES = ['Off', 'R-G', 'G-B', 'R-B', 'GBR', 'BRG'] as const;
-export const SWAP_P: (number[] | null)[] = [null, [1, 0, 2], [0, 2, 1], [2, 1, 0], [1, 2, 0], [2, 0, 1]];
-export const parseSwap = (v: unknown): number | undefined => (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 5 ? v as number : undefined);
-/** The colour-mix matrix `mx` (or none) with the swap `s` applied first: Mix x P. Null when both are off. */
+ *  before the colour mix (ours = Mix x P). 6..10 black and white (feature/color-processing), with the camera's
+ *  Monochrome filters: none, Yellow, Orange, Red, Green: every output channel = w x Mix (SWAP_BW's weights, firmware
+ *  sw_bww), so the photo is grey, the mix works as a colour filter and Halation glows grey. Kept in CURVES.BIN v2 entry
+ *  byte 19. */
+export const SWAP_NAMES = ['Off', 'R-G', 'G-B', 'R-B', 'GBR', 'BRG', 'B&W', 'B&W Yellow', 'B&W Orange', 'B&W Red', 'B&W Green'] as const;
+export const SWAP_MAX = 10;
+export const SWAP_P: (number[] | null)[] = [null, [1, 0, 2], [0, 2, 1], [2, 1, 0], [1, 2, 0], [2, 0, 1], null, null, null, null, null];
+export const SWAP_BW: Record<number, number[]> = { 6: [54, 183, 19], 7: [77, 179, 0], 8: [128, 128, 0], 9: [192, 64, 0], 10: [26, 218, 12] };
+export const isBwSwap = (s: number | undefined) => !!s && !!SWAP_BW[s];
+export const parseSwap = (v: unknown): number | undefined => (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= SWAP_MAX ? v as number : undefined);
+/** The colour-mix matrix `mx` (or none) with the swap `s` applied first: Mix x P (B&W: every row w x Mix). Null when
+ *  both are off. */
 export function withSwap(mx: number[][] | null, s: number | undefined): number[][] | null {
+  const m = mx ?? [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  const w = s ? SWAP_BW[s] : undefined;
+  if (w) {
+    const row = [0, 1, 2].map((c) => (w[0] * m[0][c] + w[1] * m[1][c] + w[2] * m[2][c]) / 256);
+    return [row, row.slice(), row.slice()];
+  }
   const p = s ? SWAP_P[s] : null;
   if (!p) return mx;
-  const m = mx ?? [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
   return m.map((r) => [0, 1, 2].map((c) => r[p.indexOf(c)]));
 }
 export const mixIsFlat = (v?: number[]) => !v || v.every((x) => !x);

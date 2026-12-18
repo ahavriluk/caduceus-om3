@@ -1,8 +1,8 @@
 # Sending a debug log
 
-**Local dispatcher-trace alpha.3 kit:** its patcher includes `OM3MOD/DEBUG.TXT` automatically. Start with the
-[complete tester procedure](../releases/v0.41.1-video-trace-alpha.3/TESTING.txt).
-The new `VIDEO DISPATCH (s3)` section includes startup input samples even when the narrow gain hook was bypassed.
+**Dispatcher-trace alpha.4 kit:** its patcher includes `OM3MOD/DEBUG.TXT` automatically. Start with the
+[complete tester procedure](../releases/v0.42-beta-video-trace-alpha.4/TESTING.txt).
+The `VIDEO DISPATCH (s3)` section includes startup input samples even when the narrow gain hook was bypassed.
 These describe the unchanged native switch's input/decoded route, not proven encoded recording frames.
 Removing the marker stops files after a power cycle; the in-memory dispatcher observer remains in this test build.
 

@@ -265,30 +265,39 @@ hl_v:                             /* all 24 values -7..7 before any write */
  inc d1
  cmp 24,d1
  bne hl_v
- add -12,sp
+ mov (SEC_READY),d0               /* #172: the hue table is in section 6 (ready since slot_any above; the gate */
+ and 0x20,d0                      /* stays right before the call for static_check's section order) */
+ beq hl_out
+ call ht_get,[],4                 /* a0 = hue_tab */
+ add -16,sp
  mov d2,(0,sp)
  mov d3,(4,sp)
  mov a3,(8,sp)
+ mov a2,(12,sp)
+ mov a0,d3
  mov (12,a2),a0
  add 854,a0                       /* output record 0, hue field (+18) */
  mov hl_lut,a3
+ mov d3,a2                        /* a2 = hue_tab */
  clr d2
 hl_w:
  mov d2,d3
- add 60,d3
+ add 30,d3
  movbu (d3,a3),d0                 /* w = perm[r] (UI sector of record r) */
  movbu (d0,a1),d1
  extb d1
  add 7,d1
+ mov d0,d3
+ asl 4,d3
+ add d3,d1                        /* #172: row w (16 hw), column ui + 7 */
  add d1,d1
- movhu (d1,a3),d1                 /* hue LUT */
+ movhu (d1,a2),d1                 /* hue table */
  movhu d1,(a0)
  add 12,d0
  movbu (d0,a1),d1
  extb d1
  add 7,d1
  add d1,d1
- add 30,d1
  movhu (d1,a3),d1                 /* lightness LUT */
  movhu d1,(4,a0)
  add 24,a0
@@ -298,7 +307,8 @@ hl_w:
  mov (0,sp),d2
  mov (4,sp),d3
  mov (8,sp),a3
- add 12,sp
+ mov (12,sp),a2
+ add 16,sp
 hl_out:
  jmp color_resume
 
@@ -578,13 +588,37 @@ wb_get:
  jmp getter
 
 .balign 2
-hl_lut:                           /* +0: hue raw[ui+7] (15 hw); +30: lightness raw[ui+7]; +60: perm[12] */
- .hword 7000,6000,5000,4000,3000,2000,1000,0,-1000,-2000,-3000,-4000,-5000,-6000,-7000
+hl_lut:                           /* +0: lightness raw[ui+7] (15 hw); +30: perm[12]. Hue: hue_tab (#172, .ext12) */
  .hword -300,-250,-200,-150,-100,-50,-25,0,25,50,100,150,200,250,300
  .byte 0,2,4,6,8,10,1,3,5,7,9,11
 ext1_end:
 
 /* ------------------------------------------------------------------ section-4 tail */
+.section .ext12,"ax"
+.balign 2
+ht_get:                           /* #172: a0 = hue_tab, for hl_pp in section 1 (behind its SEC_READY gate) */
+ mov hue_tab,a0
+ ret [],4
+
+.balign 2
+hue_tab:                          /* #172 even hue steps: raw hue for UI colour w, step ui at (16 w + ui + 7) x 2.
+ * Was -1000 x ui for every colour: on the camera about 28..46 degrees at +-5 by colour (2026-12-15). Each row aims at
+ * 6 degrees a step (30 at the camera's +-5): 6000 / the colour's measured turn per 1000 raw, per direction
+ * (research/hue-steps/hue_table.py MEASURED, test 3's RAW check). Made by hue_table.py --asm; keep HUE_TAB in
+ * tools/test/emu_test.py the same. Column 15 is padding. */
+ .hword 5530,4740,3950,3160,2370,1580,790,0,-860,-1720,-2580,-3440,-4300,-5160,-6020,0   /* Yellow */
+ .hword 5180,4440,3700,2960,2220,1480,740,0,-680,-1360,-2040,-2720,-3400,-4080,-4760,0   /* Orange */
+ .hword 7210,6180,5150,4120,3090,2060,1030,0,-760,-1520,-2280,-3040,-3800,-4560,-5320,0   /* Orange-red */
+ .hword 7490,6420,5350,4280,3210,2140,1070,0,-1000,-2000,-3000,-4000,-5000,-6000,-7000,0   /* Red */
+ .hword 5530,4740,3950,3160,2370,1580,790,0,-800,-1600,-2400,-3200,-4000,-4800,-5600,0   /* Magenta */
+ .hword 6020,5160,4300,3440,2580,1720,860,0,-860,-1720,-2580,-3440,-4300,-5160,-6020,0   /* Violet */
+ .hword 4900,4200,3500,2800,2100,1400,700,0,-790,-1580,-2370,-3160,-3950,-4740,-5530,0   /* Blue */
+ .hword 5950,5100,4250,3400,2550,1700,850,0,-820,-1640,-2460,-3280,-4100,-4920,-5740,0   /* Blue-cyan */
+ .hword 6510,5580,4650,3720,2790,1860,930,0,-740,-1480,-2220,-2960,-3700,-4440,-5180,0   /* Cyan */
+ .hword 7560,6480,5400,4320,3240,2160,1080,0,-1080,-2160,-3240,-4320,-5400,-6480,-7560,0   /* Green-cyan */
+ .hword 6370,5460,4550,3640,2730,1820,910,0,-920,-1840,-2760,-3680,-4600,-5520,-6440,0   /* Green */
+ .hword 5950,5100,4250,3400,2550,1700,850,0,-880,-1760,-2640,-3520,-4400,-5280,-6160,0   /* Yellow-green */
+
 .section .ext4,"ax"
 sd_load:                          /* frame 36 */
  mov 1024,d0
@@ -959,6 +993,7 @@ k_set:
  clr d1
  mov (12,sp),d0
  calls (a2)
+ call st_kf,[d2],8                /* the editor's own copies of the cursor follow (stwheel.s) */
 10:
  jmp k_sall                       /* film test 8: on Saturation, all colours */
 /* k_ad: `call k_ad,[a2],8` from ed_info's frame (as k_cur): (24,sp) <- the ALL state. The code block reads the stock
@@ -2026,13 +2061,9 @@ pf_eq:
  mov (4,sp),d0
  ret [d2,d3,a2,a3],28
 
-.section .ext1,"ax"
-/* lk_hold (v0.21) <- ed_event on the Looks page (axis 4), in its frame (a2 = P, a3 = parent, d2 = 4, (12,sp) cursor
- * id, (24,sp) event): code block +88 (xb_lkh) does it: OK held on the wheel with a look selected saves COLOR k into the
- * look (pf_cap, dirty, refresh: e_lk), no look: nothing (e_ret), OK held on "COLOR n" (0xf881): the reset (e_rst).
- * Without the code block: the reset. */
 /* pf_dflt (lk11): `call pf_dflt,[d2,a3],16` from pf_put, d0 = setting id -> d1 = its factory default (the stock
- * GetDefault, facade +156, as the stock "is at default" check reads it on Saturation), d0 kept. */
+ * GetDefault, facade +156, as the stock "is at default" check reads it on Saturation), d0 kept. Keep it with its only
+ * caller in .ext9 so the section-1 readiness gates still fit. */
 pf_dflt:
  mov d0,d2
  clr d1
@@ -2047,6 +2078,11 @@ pf_dflt:
  mov d2,d0
  ret [d2,a3],16
 
+.section .ext1,"ax"
+/* lk_hold (v0.21) <- ed_event on the Looks page (axis 4), in its frame (a2 = P, a3 = parent, d2 = 4, (12,sp) cursor
+ * id, (24,sp) event): code block +88 (xb_lkh) does it: OK held on the wheel with a look selected saves COLOR k into the
+ * look (pf_cap, dirty, refresh: e_lk), no look: nothing (e_ret), OK held on "COLOR n" (0xf881): the reset (e_rst).
+ * Without the code block: the reset. */
 lk_hold:
  call xp,[],0
  beq 7f
@@ -2630,15 +2666,15 @@ pm_color:
  mov PM_N,d0
  jmp pm_back                      /* 0x611bd90f: stores the count, copies the list */
 .balign 4
-pm_list:                          /* item ids, in the order the owner reads them (v0.23 test 15): the look (Picture Mode,
-                                   * the colour wheel), tone (Contrast, Highlight & Shadow, Blacks, Whites), white balance
-                                   * (A-B, G-M), detail (Sharpness, Noise Filter = NR), lens (Vignette Correction =
-                                   * VigFix, Shading), finish (Film Grain Effect = Grain) */
- /* p4 (owner, 2026-11-23: "We can also now remove the tone balance row as well"): no Tone Balance row (TB_IT); Tone
-  * Balance (slot +33) is the Split toning row's Balance step. (v0.41-a2 had Highlight & Shadow before RGB curves; owner
-  * on the camera: "Lets place the tone curve back to where is was": v0.41-a3 has it after WB again) */
- .long 111, MX_IT, RG_IT, 5397, ST_IT, AB_IT, 5398, 8, 7, NR_IT, VF_IT, 5399, GL_IT, HL_IT, RZ_IT, GS_IT, SZ_IT, FR_IT, SW_IT   /* + Channel Swap (last; swaprow.s). Halation Radius: RZ_IT under Halation (hrrow.s). better grain g2: Film Grain Effect (5400, Off / Low / Med / High) -> our strength slider GS_IT and the Grain Size row SZ_IT. borders: + Border (last).  colour menu (test 7, owner-approved spec): pages of five: the film and its colour in the camera's order (mix, curves, wheel, split tone balance), white balance and tone, detail / lens / light, grain. v0.25: Shading back,
-                                    Glow / Clarity and Frame rows; AB_IT = the WB grid (no G-M row) */
+pm_list:                          /* item ids, in Lightroom's panel order (menu-order, 2026-12-12): Picture Mode, then
+                                   * Tone Curve (the H&S row; INFO reaches the RGB curves), colour (the colour wheel, Split
+                                   * toning, Color Mix, Channel Swap), WB Compensation (after the colour rows: the tone and
+                                   * colour rows, most often changed, come first), Contrast (just above
+                                   * Sharpness), Detail (Sharpness, Corrections: Vignette Correction and Noise
+                                   * Filter on one page), Shading (stock), Effects (Glow / Clarity, Halation, Film Grain), each a page of ours (rowpages.s), Border. Five rows a
+                                   * page. No Tone Balance row (p4): it is the Split toning row's Balance step. AB_IT =
+                                   * the WB grid (no G-M row). tools/test/emu_test.py PM_ROWS lists the same order. */
+ .long 111, 5398, 5397, ST_IT, MX_IT, SW_IT, AB_IT, 8, 7, VF_IT, 5399, GL_IT, HL_IT, GS_IT, FR_IT
 .set PM_N, (. - pm_list) / 4
 
 /* Picture Mode rows of COLOR 1-4 that are Extras settings of the selected look (slot k = P + 32 + 64k):
@@ -2647,11 +2683,10 @@ pm_list:                          /* item ids, in the order the owner reads them
  *   class 3 NR:     new choice row NR_IT "Noise Filter", slot +51 (0 Camera, 1 Std, 2 Low, 3 Off, 4 High) as the
  *                   camera's Noise Filter values -2 Off, -1 Low, 0 Standard, +1 High; Camera shows the camera's own
  *   class 4 VigFix: new choice row VF_IT "Vignette Correction", slot +52 (0 Camera, 1 Off) as 0 Off, 1 On (= Camera)
- *   class 5 Blacks, class 6 Whites: new slider rows BK_IT / WH_IT, slot +47 / +48, -5..+5 (bar like Shading's; the
- *                   left column our icons "Blk" / "Wht" (IC_BK / IC_WH) and the camera's own value, as the stock slider rows)
+ *   class 5 Blacks, class 6 Whites: bar ids BKB / WHB, slot +47 / +48, -5..+5 (their rows retired in menu-order)
  * Ids: our setting ids GRB/NRB/VFB + k for the rows' bars (only our facade handlers take them), and the rows' own
  * left-column ids 7, 998 (Film Grain's), NR_IT, VF_IT, answered by picture mode (54/55/56/64 = COLOR 1-4).
- * The new rows are choice rows like Film Grain Effect: item table entries (it_tab, 23 entries, build.py copies the
+ * The new rows are choice rows like Film Grain Effect: item table entries (it_tab, 27 entries, build.py copies the
  * stock 17) with their option lists, and entries in the column's 9 row switches (build.py: as item 5400's, except
  * where its case asks the Film Grain id: our stubs ch_* below). */
 .set GRB, 0x7e00
@@ -2668,62 +2703,57 @@ pm_list:                          /* item ids, in the order the owner reads them
                                    * choice row on the same byte: 0 Off / 5 Frame) */
 .set NR_IT, 5394
 .set VF_IT, 5389
-.set BK_IT, 5386
-.set WH_IT, 5385
 .set AB_IT, 5384
-.set GM_IT, 5383
 .set GL_IT, 5382
 .set FR_IT, 5381                  /* borders: the Border row (was Frame's) */
 .set HL_IT, 5380                  /* v0.28 Halation slider row (class 12, slot +30, 0..5) */
 .set HLB, 0x7ed0                  /* its bar ids + k (row 13; row 12 is WGB) */
-.set TB_IT, 5379                  /* v0.28 split-tone Balance slider row (class 13, slot +33, -5..+5) */
 .set GS_IT, 5388                  /* better grain g2: the Film Grain strength slider (class 15, 0..5; gs_eff / gs_wr) */
-.set SZ_IT, 5387                  /* g2: the Grain Size choice row (class 16: 0 Fine, 1 Medium, 2 Coarse) */
+/* MO_ROW r, no: the row in r one of the row pages (rowpages.s: Halation, Film Grain, Corrections, Glow / Clarity),
+ * on to the code after it; else to `no`. Flags only. */
+ .macro MO_ROW r, no
+ cmp HL_IT,\r
+ beq .Lmo\@
+ cmp GS_IT,\r
+ beq .Lmo\@
+ cmp VF_IT,\r
+ beq .Lmo\@
+ cmp GL_IT,\r
+ bne \no
+.Lmo\@:
+ .endm
 .set GSB, 0x7e90                  /* g2: their bar ids + k (row 9: the films' FLB rows end at 0x7e83) */
 .set SZB, 0x7e98
-.set RZ_IT, 5376                  /* Halation Radius: the choice row (class 17: 0 Bloom, 1 Tight, 2 Medium, 3 Wide; hrrow.s) */
-.set SW_IT, 5374                  /* Channel Swap: the Channel Swap row (class 18: 0 Off .. 5 BRG; swaprow.s) */
+.set SW_IT, 5374                  /* Channel Swap: the Channel Swap row (class 18: 0 Off .. 5 BRG, 6..10 B&W and its filters; swaprow.s) */
 .set SWB, 0x7ee8                  /* its bar ids + k (after TBB + 0..3) */
 .set ST_SWT, 0x7f80               /* its strings: "Channel Swap", ST_SW0 + s "Channel Swap: Off" .., ST_SWS + s "Off" .. */
 .set ST_SW0, 0x7f81
-.set ST_SWS, 0x7f87
+.set ST_SWS, 0x7f8c               /* black and white: was 0x7f87 (ST_SW0 + 0..10 now) */
 .set ST_IT, 5375                  /* the Split toning row: the wheel row (5397) again, on its Shadows / Highlights pages (splitrow.s) */
 .set IC_SP, 0x7f7d                 /* its cell picture (mkicons PICTURES[23], ic_ent 23) */
 .set RZB, 0x7ed8                  /* its bar ids + k (row 13, after Halation's HLB + 0..3; fl_isdef sends them to rz_def) */
-.set ST_RZT, 0x7f6c               /* Halation Radius: "Halation Radius", ST_RZ0 + r "Halation Radius: Bloom" .. "...: Wide", */
-.set ST_RZ0, 0x7f6d               /* ST_RZS + r the strip's "Bloom" / "Tight" / "Med" / "Wide" (rz_strs; after crop's */
-.set ST_RZS, 0x7f71               /* CR_ST0 0x7f68..0x7f6a) */
-.set IC_RZ0, 0x7f79               /* Halation Radius: its left cells Bloom / Tight / Med / Wide (mkicons PICTURES[15..18], ic_ent 15..18) */
-.set IC_RZS, 0x7fdc               /* r4: its strip cells (mkicons PICTURES[19..22], ic_ent 19..22): free between the body diagrams
+.set IC_RZ0, 0x7f79               /* Channel Swap's left cells Off..R-B (mkicons PICTURES[15..18], ic_ent 15..18; Halation Radius's until menu-order) */
+.set IC_RZS, 0x7fdc               /* r4: its strip cells (mkicons PICTURES[19..22], ic_ent 19..22; menu-order: Channel Swap GBR / BRG): free between the body diagrams
                                    * (DG0 + NDG = 0x7fdc) and AR_IC0 0x7fe0; ar_ic -> cr_ic (crop's CR_IC0 0x7fc4..0x7fcc) -> ic_get */
-.set RG_IT, 5378                  /* rgb-curves: the RGB curves row (the H&S row's cases; rgbcurves.inc) */
 .set MX_IT, 5377                  /* colour mix: the Mix row (the H&S row's cases too; colourmix.inc) */
 .set TBB, 0x7ee0                  /* its bar ids + k (row 14) */
-.set BWB, 0x7ef0                  /* v0.28 Blacks / Whites grid row (BK_IT): its one option's id + k (row 15, class 14) */
+.set BWB, 0x7ef0                  /* v0.28 Blacks / Whites (the grid row retired in menu-order; the Tone Curve page asks fl_isdef with it): its one option's id + k (row 15, class 14) */
 .set IC_BWG, 0x7f70               /* v0.28 our 8 pictures for the camera's WB grid while it is the Blacks / Whites grid */
 .set IC_BW, 0x7f7f                 /* v0.28 g2 the Blacks / Whites row's left cell with its values (bw_desc, wb_draw) */
 .set ST_VIG, 0x7f00               /* our string ids (st_get answers them; the camera's table has ~6000) */
 .set ST_STD, 0x7f01
-.set ST_BKS, 0x7f02                 /* "Blacks" */
-.set ST_WHS, 0x7f03                 /* "Whites" */
 .set ST_AB, 0x7f04                  /* "A-B" */
-.set ST_GM, 0x7f05                  /* "G-M" */
 .set ST_GLC, 0x7f06                 /* "Glow / Clarity" */
 .set ST_BDR, 0x7f07                 /* borders: "Border" (was "Frame") */
 .set ST_HAL, 0x7f08                 /* v0.28 "Halation" */
-.set ST_TBL, 0x7f09                 /* v0.28 "Tone Balance" */
-.set ST_GZT, 0x7f0a                 /* g2: "Grain Size", then "Grain Size: Fine" / "... Medium" / "... Coarse", "Coarse" (the last one
-                                   * only the tail of the "Coarse" title) */
-.set ST_GZ0, 0x7f0b
-.set ST_CRS, 0x7f0e
 .set ST_FWV, 0x7f64                 /* fwver: "Caduceus", our line's label on the Firmware Version screen (fwver.s) */
 .set IC_BK, 0x7f80                /* our picture ids (ic_get answers them; the camera's table has ~20000 slots) */
 .set IC_WH, 0x7f81
 .set IC_AB, 0x7f82
 .set IC_GM, 0x7f83
-.set IC_V0, 0x7f84                /* "Vignette / Off", "Vignette / On" (left column, 100 x 76) */
+.set IC_V0, 0x7f84                /* "Corrections" for both values (left column, 100 x 76); IC_V1: Channel Swap's B&W cell (mkicons bw_cell) */
 .set IC_V1, 0x7f85
-.set IC_N0, 0x7f86                /* "Noise / Off", "/ Low", "/ Std", "/ High" */
+.set IC_N0, 0x7f86                /* Channel Swap's B&W Yellow / Orange / Red / Green cells (mkicons bw_cell; were "Noise / Off" .. "/ High": the Noise Filter row, out of the list since menu-order) */
 .set IC_N1, 0x7f87
 .set IC_N2, 0x7f88
 .set IC_N3, 0x7f89
@@ -2762,9 +2792,7 @@ pm_list:                          /* item ids, in the order the owner reads them
 .set SAT_SG, 8 + ((SLS + 3) & ~3)  /* the block: (0) SLS, (4) SGS, (8) the Saturation label, then the guide, the Hue */
 .set SAT_HL, SAT_SG + ((SGS + 3) & ~3)  /* label, the Luminance label, each 4-aligned (as fl_slab.. in films.inc) */
 .set SAT_LL, SAT_HL + ((HLS + 3) & ~3)
-.set SAT_AG, SAT_LL + ((LLS + 3) & ~3)  /* then #64's "Sat. All [INFO]" guide (SDESC), copied from fl_sagd */
-.set SAS4, (SAS + 3) & ~3
-.set SAT_LEN, SAT_AG + SAS4
+.set SAT_LEN, SAT_LL + ((LLS + 3) & ~3)
 .set EOPEN, 689                   /* P+EOPEN: 1 from the wheel's init to its first INFO (film test 10) */
 .set LDESC, 0xa4cf61f8            /* the wheel's "Color" dial label, 70 x 30 */
 .set LSTOCK_P, 0xa4cf5c70
@@ -2773,7 +2801,6 @@ pm_list:                          /* item ids, in the order the owner reads them
 .set SSTOCK_P, 0xa49ece10
 .set SSTOCK_S, 4471
 .set SDESC_W, 180                 /* SDESC's width, the camera's picture */
-.set SAT_GW, 175                  /* our guide's width (P+SATB) */
 .set CC_SLOT, 2000
 .set CC_BLK, 264 + 8 * CC_SLOT     /* + 2 flag bytes: EDITS.BIN to save, skip one capture (film reset) */
 .set ST_N0, 0x7f30                /* ST_N0 + j: film j's cell label "FILM" over its number in the list (1, 2, ...) */
@@ -2789,12 +2816,6 @@ nr_tab:
  .long 54, NRB, 55, NRB + 1, 56, NRB + 2, 64, NRB + 3
 vf_tab:
  .long 54, VFB, 55, VFB + 1, 56, VFB + 2, 64, VFB + 3
-bw_tab:
- .long 54, BWB, 55, BWB + 1, 56, BWB + 2, 64, BWB + 3
-wh_tab:
- .long 54, WHB, 55, WHB + 1, 56, WHB + 2, 64, WHB + 3
-gm_tab:
- .long 54, GMB, 55, GMB + 1, 56, GMB + 2, 64, GMB + 3
 wg_tab:
  .long 54, WGB, 55, WGB + 1, 56, WGB + 2, 64, WGB + 3
 gl_tab:
@@ -2803,12 +2824,8 @@ fr_tab:
  .long 54, FRB, 55, FRB + 1, 56, FRB + 2, 64, FRB + 3
 hl_tab:
  .long 54, HLB, 55, HLB + 1, 56, HLB + 2, 64, HLB + 3
-tb_tab:
- .long 54, TBB, 55, TBB + 1, 56, TBB + 2, 64, TBB + 3
 gs_tab:                           /* g2 */
  .long 54, GSB, 55, GSB + 1, 56, GSB + 2, 64, GSB + 3
-sz_tab:
- .long 54, SZB, 55, SZB + 1, 56, SZB + 2, 64, SZB + 3
 .section .ext14,"ax"               /* Halation Radius: the row switches and the item table moved out of the full .ext11 */
 .balign 8
 sw11_tab:                         /* the row switches 0x615511cc and 0x6155134c (16 entries, full with our rows) */
@@ -2819,34 +2836,18 @@ it_tab:                           /* the stock 17 item entries (filled by build.
  .space 17 * 40
  .long NR_IT, nr_title, nr_l0, 4, 0, nr_l1, 4, 0, nr_l2, 4    /* title, labels, two icon lists (as 5400's) */
  .long VF_IT, vf_title, vf_l0, 2, 0, vf_l1, 2, 0, vf_l2, 2
- .long BK_IT, bk_title, bw_l0, 1, 0, bw_l1, 1, 0, bw_l2, 1      /* v0.28 the Blacks / Whites grid row (as the WB row; */
- .long WH_IT, 0, 0, 0, wh_title, 0, 6 << 16, 0, 0, 0           /* left icon: 5 / 6 = IC_BK / IC_WH in ic_list) */
  .long AB_IT, ab_title, wb_l0, 1, 0, wb_l1, 1, 0, wb_l2, 1      /* v0.25 WB grid row: one option (as test 12) */
- .long GM_IT, 0, 0, 0, gm_title, 0, 8 << 16, 0, 0, 0
  .long GL_IT, 0, 0, 0, gl_title, 0, 9 << 16, 0, 0, 0           /* v0.25: icon 9 = IC_GL */
  .long FR_IT, 0, 0, 0, fr_title, 0, 8 << 16, 0, 0, 0          /* borders: a slider as Halation; icon 8 = IC_BD (was the
                                                                    * Frame choice row, as Vignette Correction) */
  .long HL_IT, 0, 0, 0, hl_title, 0, 10 << 16, 0, 0, 0          /* v0.28: icon 10 = IC_HL */
- .long TB_IT, 0, 0, 0, tb_title, 0, 11 << 16, 0, 0, 0          /* v0.28: icon 11 = IC_TB */
  .long GS_IT, 0, 0, 0, gs_title, 0, 12 << 16, 0, 0, 0          /* g2: a slider as Halation; icon 12 = IC_GR */
- .long SZ_IT, sz_title, sz_l0, 3, 0, sz_l1, 3, 0, sz_l2, 3    /* g2: a choice row as Noise Filter */
- .long RG_IT, 0, 0, 0, 0x6154bd18, 0x1b, 0, 0, 0, 0             /* rgb-curves: as H&S's entry (item 5398) */
- .long MX_IT, 0, 0, 0, 0x6154bd18, 0x1b, 0, 0, 0, 0             /* colour mix: the same */
- .long RZ_IT, rz_title, rz_l0, 4, 0, rz_l1, 4, 0, rz_l2, 4    /* Halation Radius: a choice row as Grain Size (hrrow.s) */
- .long SW_IT, sw_title, sw_l0, 6, 0, sw_l1, 6, 0, sw_l2, 6    /* Channel Swap: a choice row as Halation Radius */
+ .long MX_IT, 0, 0, 0, 0x6154bd18, 0x1b, 0, 0, 0, 0             /* colour mix: as H&S's entry (item 5398) */
+ .long SW_IT, sw_title, sw_l0, 11, 0, sw_l1, 11, 0, sw_l2, 11    /* Channel Swap: a choice row as Noise Filter */
  .long ST_IT, 0, 0, 0, 0, 0, 0, sp_cell, 0, 0                  /* Split toning: as the wheel row's entry (item 5397), its own cell picture */
 .section .ext11,"ax"
-bk_title:
- .short 4, ST_BKS
- .long 0x6154b480
-wh_title:
- .short 4, ST_WHS
- .long 0x6154b480
 ab_title:
  .short 4, ST_AB
- .long 0x6154b480
-gm_title:
- .short 4, ST_GM
  .long 0x6154b480
 gl_title:
  .short 4, ST_GLC
@@ -2857,20 +2858,14 @@ fr_title:
 hl_title:
  .short 4, ST_HAL
  .long 0x6154b480
-tb_title:
- .short 4, ST_TBL
- .long 0x6154b480
 gs_title:                         /* g2: the camera's own "Film Grain Effect" (string 2778), the row's title until now */
  .short 4, 2778
- .long 0x6154b480
-sz_title:
- .short 4, ST_GZT
  .long 0x6154b480
 nr_title:
  .short 4, 188                    /* string 188 "Noise Filter" */
  .long 0x6154b480
 vf_title:
- .short 4, ST_VIG                 /* our string "Vignette Correction" (st_get); the camera's own would be 254 "Shading
+ .short 4, ST_VIG                 /* our string "Corrections" (st_get); the camera's own would be 254 "Shading
  .long 0x6154b480                 * Comp.", too close to Shading (owner, 2026-11-07) */
 /* option lists {value, type, id, 0x6154b480}: type 4 = string, 3 = icon. Noise Filter shows words (camera test 6:
  * the reversed grain icons carry the grain's words, so Off read "High"; the camera has no Low / Std / High word
@@ -2897,40 +2892,20 @@ nr_l2:                            /* the strip: words in the camera's font (type
  OPT 0, 4, ST_STD                 /* "Std" (ours: the camera's "Standard" is too wide for a cell) */
  OPT 1, 4, 267                    /* "High" */
 vf_l0:
- OPT 0, 4, ST_VIG                 /* the title stays "Vignette Correction" */
+ OPT 0, 4, ST_VIG                 /* the title stays "Corrections" */
  OPT 1, 4, ST_VIG
-vf_l1:                            /* the left column: "Vignette" over Off / On */
+vf_l1:                            /* the left column: our "Corrections" picture */
  OPT 0, 3, IC_V0
- OPT 1, 3, IC_V1
+ OPT 1, 3, IC_V0
 vf_l2:                            /* the strip: the camera's Off / On icons */
  OPT 0, 3, VF_I0
  OPT 1, 3, VF_I1
-bw_l0:                            /* v0.28 Blacks / Whites grid row: the title "Blacks / Whites" */
- OPT 0, 4, ST_BKS
-bw_l1:                            /* the left column: "Blk/Wht" over the values (wb_draw; before it: "Blk" / "Wht") */
- OPT 0, 3, IC_BW
-bw_l2:
- OPT 0, 3, IC_BW
 wb_l0:                            /* v0.25 WB grid row: the title "WB" */
  OPT 0, 4, ST_AB
 wb_l1:                            /* the left column: the WB± picture over the values (wb_draw) */
  OPT 0, 3, IC_WB
 wb_l2:                            /* the strip (under the grid): the camera's WB± picture */
  OPT 0, 3, 12545
-sz_l0:                            /* g2 Grain Size: the title with its value */
- OPT 0, 4, ST_GZ0
- OPT 1, 4, ST_GZ0 + 1
- OPT 2, 4, ST_GZ0 + 2
-sz_l1:                            /* the left column: Film Grain Effect's own Low / Med / High pictures (item 5400's lists,
-                                     the row these replace; owner, 2026-11-16: "reuse the current grain pictures for low,
-                                     med, high"): Fine = Low, Medium = Med, Coarse = High */
- OPT 0, 3, 14561
- OPT 1, 3, 14563
- OPT 2, 3, 14565
-sz_l2:                            /* the strip: the same row's strip pictures */
- OPT 0, 3, 14562
- OPT 1, 3, 14564
- OPT 2, 3, 14566
 nr_s2v:                           /* NR slot value 1..4 (index 0..3) -> Noise Filter value; 0 Camera: the camera's own */
  .byte 0, -1, -2, 1
 nr_v2s:                           /* Noise Filter value -2..+1 (index + 2) -> slot value */
@@ -2957,27 +2932,9 @@ gr_lc:
  mov 4,d2
  bra 9f
 3:
- cmp BK_IT,d0
- bne 4f
- mov bw_tab,a3
- mov 4,d2
- bra 9f
-4:
- cmp WH_IT,d0
- bne 5f
- mov wh_tab,a3
- mov 4,d2
- bra 9f
-5:
  cmp AB_IT,d0
- bne 6f
- mov wg_tab,a3
- mov 4,d2
- bra 9f
-6:
- cmp GM_IT,d0
  bne 7f
- mov gm_tab,a3
+ mov wg_tab,a3
  mov 4,d2
  bra 9f
 7:
@@ -2994,33 +2951,17 @@ gr_lc:
  bra 9f
 10:
  cmp HL_IT,d0                     /* v0.28 Halation */
- bne 11f
- mov hl_tab,a3
- mov 4,d2
- bra 9f
-11:
- cmp TB_IT,d0                     /* v0.28 Tone Balance */
  bne 12f
- mov tb_tab,a3
+ mov hl_tab,a3
  mov 4,d2
  bra 9f
 12:
  cmp GS_IT,d0                     /* g2 Film Grain strength */
- bne 13f
+ bne 15f
  mov gs_tab,a3
- mov 4,d2
- bra 9f
-13:
- cmp SZ_IT,d0                     /* g2 Grain Size */
- bne 14f
- mov sz_tab,a3
  mov 4,d2
 9:
  jmp lc_back                      /* 0x611d19b4: cmp 0,a3 */
-14:
- cmp RZ_IT,d0                     /* Halation Radius (hrrow.s) */
- bne 15f
- jmp rz_lc
 15:
  cmp SW_IT,d0                     /* Channel Swap */
  bne 9b
@@ -3036,28 +2977,10 @@ st_get:
 46:
  cmp ST_SWT,d0                    /* Channel Swap: its strings (swaprow.s sw_str) */
  bcs 47f
- cmp ST_SWS + 6,d0
+ cmp ST_SWS + 11,d0
  bcc 47f
  jmp sw_str
 47:
- cmp ST_RZT,d0                    /* Halation Radius: its strings (hrrow.s rz_str) */
- bcs 48f
- cmp ST_RZS + 4,d0
- bcc 48f
- jmp rz_str
-48:
- cmp ST_GZT,d0                    /* g2: "Grain Size" .. "Coarse" (gs_strs) */
- bcs 50f
- cmp ST_CRS + 1,d0
- bcc 50f
- mov d0,d2
- add -ST_GZT,d2
- asl2 d2
- mov gs_strs,a0
- add d2,a0
- mov (a0),a0
- ret [d2],8
-50:
  cmp ST_VIG,d0
  bne 1f
  mov vig_str,a0
@@ -3068,24 +2991,9 @@ st_get:
  mov std_str,a0
  ret [d2],8
 2:
- cmp ST_BKS,d0
- bne 3f
- mov bks_str,a0
- ret [d2],8
-3:
- cmp ST_WHS,d0
- bne 4f
- mov whs_str,a0
- ret [d2],8
-4:
  cmp ST_AB,d0
- bne 1f
- mov abs_str,a0
- ret [d2],8
-1:
- cmp ST_GM,d0
  bne 6f
- mov gms_str,a0
+ mov abs_str,a0
  ret [d2],8
 6:
  cmp ST_GLC,d0
@@ -3099,13 +3007,8 @@ st_get:
  ret [d2],8
 8:
  cmp ST_HAL,d0                    /* v0.28 */
- bne 9f
- mov hal_str,a0
- ret [d2],8
-9:
- cmp ST_TBL,d0                    /* v0.28 */
  bne 2f
- mov tbl_str,a0
+ mov hal_str,a0
  ret [d2],8
 2:
  cmp ST_F0,d0                     /* v0.24: film names */
@@ -3141,47 +3044,26 @@ st_get:
 4:
  jmp fl_tt
 st_stk:
- jmp ls_str                        /* Lowest S/S on a dial: its name (minss.s ls_str), then Dial Swap: its two strings (dialswap.s ds_str), then peaking from the menu: its four strings (peakmenu.s pk_str), then fv_chk; fwver: "Caduceus" (fwver.s), then crop modes: our labels (crop.s cr_str), then cr_stk */
+ jmp hzc_str                       /* #167 lv9: the level colour rows (levelmenu.s hzc_str), then Lowest S/S on a dial: its name (minss.s ls_str), then Dial Swap: its two strings (dialswap.s ds_str), then peaking from the menu: its four strings (peakmenu.s pk_str), then fv_chk; fwver: "Caduceus" (fwver.s), then crop modes: our labels (crop.s cr_str), then cr_stk */
 cr_stk:
  mov d0,d2
  call str_lang,[],0
  jmp str_back
 .balign 2
-bks_str:                          /* "Blacks / Whites" (v0.28 the grid row) */
- .short 66, 108, 97, 99, 107, 115, 32, 47, 32, 87, 104, 105, 116, 101, 115, 0
-whs_str:
- .short 87, 104, 105, 116, 101, 115, 0
 abs_str:                          /* v0.25 the WB grid row's title; colour menu (test 7): "WB Compensation" */
  .short 87, 66, 32, 67, 111, 109, 112, 101, 110, 115, 97, 116, 105, 111, 110, 0
-gms_str:                          /* "G-M" */
- .short 71, 45, 77, 0
 glc_str:                          /* "Glow" (v0.25 owner: + Glow, - Clarity; the row is named for its + side); test 7 "Glow Effect" */
  .short 71, 108, 111, 119, 32, 69, 102, 102, 101, 99, 116, 0
 bdr_str:                          /* borders: "Border" (was "Frame") */
  .short 66, 111, 114, 100, 101, 114, 0
 hal_str:                          /* v0.28 "Halation"; colour menu (test 7): "Halation Effect" */
  .short 72, 97, 108, 97, 116, 105, 111, 110, 32, 69, 102, 102, 101, 99, 116, 0
-tbl_str:                          /* v0.28 "Tone Balance"; colour menu (test 7): "Split Tone Balance" */
- .short 83, 112, 108, 105, 116, 32, 84, 111, 110, 101, 32, 66, 97, 108, 97, 110, 99, 101, 0
-gzt_str:                          /* g2: "Grain Size", then ": Fine" / ": Medium" / ": Coarse", "Coarse" */
- .short 71, 114, 97, 105, 110, 32, 83, 105, 122, 101, 0
-gz0_str:
- .short 71, 114, 97, 105, 110, 32, 83, 105, 122, 101, 58, 32, 70, 105, 110, 101, 0
-gz1_str:
- .short 71, 114, 97, 105, 110, 32, 83, 105, 122, 101, 58, 32, 77, 101, 100, 105, 117, 109, 0
-gz2_str:
- .short 71, 114, 97, 105, 110, 32, 83, 105, 122, 101, 58, 32
-crs_str:
- .short 67, 111, 97, 114, 115, 101, 0
- .balign 4
-gs_strs:
- .long gzt_str, gz0_str, gz1_str, gz2_str, crs_str
  .balign 2
  .balign 16
 std_str:                          /* "Std" */
  .short 83, 116, 100, 0
-vig_str:                          /* "Vignette Correction", UTF-16 */
- .short 86, 105, 103, 110, 101, 116, 116, 101, 32, 67, 111, 114, 114, 101, 99, 116, 105, 111, 110, 0
+vig_str:                          /* "Corrections" (menu-order: Vignette Correction + Noise Filter), UTF-16 */
+  .short 67, 111, 114, 114, 101, 99, 116, 105, 111, 110, 115, 0
 
 /* ch_id: `call ch_id,[d2,d3,a2],20`, d1 = our id base (NRB / VFB) -> d0 = base + k on COLOR 1-4 (picture modes
  * 54/55/56/64), else 0. As 0x611c308a (Film Grain's lookup) answers its callers. */
@@ -3225,23 +3107,10 @@ ch_id:
  CHC vf_c, VFB, chc_back
  CHC vf_d, VFB, chd_back
  CHC vf_f, VFB, chf_back
- CHC bk_f, BKB, f2c_obj           /* slider rows: as item 7's case (0x611c2ce8: the bar object with this id) */
- CHC wh_f, WHB, f2c_obj
- CHC gl_f, GLB, f2c_obj           /* v0.25 Glow / Clarity slider */
+ CHC gl_f, GLB, f2c_obj           /* v0.25 Glow / Clarity slider: as item 7's case (0x611c2ce8: the bar object with this id) */
  CHC hl_f, HLB, f2c_obj           /* v0.28 Halation slider */
- CHC tb_f, TBB, f2c_obj           /* v0.28 Tone Balance slider */
  CHC fr_f, FRB, f2c_obj           /* borders: the Border slider (was the Frame choice row) */
  CHC gs_f, GSB, f2c_obj           /* g2: the Film Grain strength slider */
- CHC sz_a, SZB, cha_back          /* g2: the Grain Size choice row (as Noise Filter) */
- CHC sz_b, SZB, chb_back
- CHC sz_c, SZB, chc_back
- CHC sz_d, SZB, chd_back
- CHC sz_f, SZB, chf_back
- CHC bw_a, BWB, cha_back          /* v0.28 Blacks / Whites grid row: as the WB grid row */
- CHC bw_b, BWB, chb_back
- CHC bw_c, BWB, chc_back
- CHC bw_d, BWB, chd_back
- CHC bw_f, BWB, chf_back
  CHC wg_a, WGB, cha_back          /* v0.25 WB grid row: as the Frame row, one option */
  CHC wg_b, WGB, chb_back
  CHC wg_c, WGB, chc_back
@@ -3258,13 +3127,7 @@ lc_vf:
  bra 1f
 lc_wg:
  mov AB_IT,d2
- bra 1f
-lc_bw:
- mov BK_IT,d2
- bra 1f
-lc_sz:                            /* g2 Grain Size */
- mov SZ_IT,d2
-lc_go:                            /* Halation Radius: lc_rz (hrrow.s) joins here */
+lc_go:                            /* Channel Swap: lc_sw (swaprow.s) joins here */
 1:
  mov (20,sp),a3
  mov 1,d0
@@ -3385,17 +3248,8 @@ sl_slot:
  mov 4,d1
  cmp VF_IT,d3
  beq 1f
- mov 14,d1                        /* v0.28: the Blacks / Whites grid row */
- cmp BK_IT,d3
- beq 1f
- mov 6,d1
- cmp WH_IT,d3
- beq 1f
  mov 11,d1
  cmp AB_IT,d3
- beq 1f
- mov 8,d1
- cmp GM_IT,d3
  beq 1f
  mov 9,d1
  cmp GL_IT,d3
@@ -3409,17 +3263,8 @@ sl_slot:
  mov 15,d1                        /* g2 */
  cmp GS_IT,d3
  beq 1f
- mov 16,d1
- cmp SZ_IT,d3
- beq 1f
- mov 17,d1                        /* Halation Radius */
- cmp RZ_IT,d3
- beq 1f
  mov 18,d1                        /* Channel Swap */
  cmp SW_IT,d3
- beq 1f
- mov 13,d1                        /* v0.28 Tone Balance */
- cmp TB_IT,d3
  bne 8f
 1:
  mov d1,d3                        /* the class, over the getter */
@@ -3453,7 +3298,7 @@ sl_slot:
 
 /* sl_val: d1 class, a0 slot -> d0 the row's value (Sharp -5..+2, Grain 0..3, NR -2..+1, VigFix -1..0). */
  .macro SL_VAL
- cmp 18,d1                        /* Channel Swap: Channel Swap 0..5 */
+ cmp 18,d1                        /* Channel Swap: Channel Swap 0..10 */
  bne 78f
  call sw_eff,[d2,d3,a2],16        /* keeps a3 */
  bra 99f
@@ -3805,7 +3650,7 @@ sl_cnt:
  mov 4,d0                         /* 17 Halation Radius Bloom / Tight / Medium / Wide */
  cmp 17,a3
  beq 6f
- mov 6,d0                         /* Channel Swap: 18 Channel Swap Off .. BRG */
+ mov 11,d0                        /* Channel Swap: 18 Channel Swap Off .. BRG, B&W .. B&W Green */
  cmp 18,a3
  beq 6f
  mov 11,d0                        /* v0.28: 13 Tone Balance -5..+5 */
@@ -3858,7 +3703,7 @@ sl_cnt:
  mov 4,d1                         /* 17 Halation Radius 0, 4 */
  cmp 17,a3
  beq 99f
- mov 6,d1                         /* Channel Swap: 18 Channel Swap 0, 6 */
+ mov 11,d1                        /* Channel Swap: 18 Channel Swap 0, 11 (black and white 6..10) */
  cmp 18,a3
  beq 99f
  mov -5,d0                        /* v0.28: 13 Tone Balance -5, 11 */
@@ -4282,11 +4127,7 @@ rw_bar:
  bne 2f
  jmp bar_5399
 2:
- cmp BK_IT,d0
- beq 3f
- cmp WH_IT,d0
- beq 3f
- cmp GL_IT,d0                     /* v0.25 Glow / Clarity: -5..+5 as Blacks / Whites */
+ cmp GL_IT,d0                     /* v0.25 Glow / Clarity: -5..+5 */
  beq 3f
  cmp HL_IT,d0                     /* v0.28 Halation: 0..5 (h6: its own ends, so the bar starts at the left) */
  beq 5f
@@ -4294,11 +4135,7 @@ rw_bar:
  beq 3f
  cmp GS_IT,d0                     /* g2: Film Grain 0..5, as Halation */
  beq 5f
- cmp TB_IT,d0                     /* v0.28 Tone Balance: -5..+5 */
- beq 3f
  cmp AB_IT,d0
- beq 4f
- cmp GM_IT,d0
  beq 4f
  jmp bar_none
 3:
@@ -4537,7 +4374,7 @@ ic_get:
  mov 0,a0
  retf [],0
 1:
- jmp bz_ic                        /* #127 step 8: the Border row's ends */
+ jmp hz_ic                        /* #167: the level gauge's pictures (level.s), then #127 step 8: the Border row's ends */
 ic_get1:
  cmp IC_FM0,d1
  bcs 11f
@@ -5123,12 +4960,8 @@ sc_cap:
 gr_upd:
  movhu (a0),d0
  clr d1
- cmp AB_IT,d0                     /* the WB row: gr_mode 0; v0.28 the Blacks / Whites row: 1 */
- beq 6f
- mov 1,d1
- cmp BK_IT,d0
+ cmp AB_IT,d0                     /* the WB row: gr_mode 0 (1 was the retired Blacks / Whites row) */
  bne 8f
-6:
  mov d1,(gr_mode)
  mov 1,d1
  call ch_id,[d2,d3,a2],20         /* picture mode -> 1..4, else 0 */
@@ -6257,10 +6090,7 @@ rd_a5:
  jmp rda_none
 6:
  cmp AB_IT,d0                     /* A-B / G-M: our -7..+7 tables (sign, digit) into the stock search loop */
- beq 7f
- cmp GM_IT,d0
  bne 8f
-7:
  mov rd15_a,a0
  mov 15,d3
  jmp rda_none
@@ -6269,15 +6099,9 @@ rd_a5:
  beq 1f
  cmp 5397,d0
  beq 1f
- cmp BK_IT,d0
- beq 1f
- cmp WH_IT,d0
- beq 1f
  cmp GL_IT,d0
  beq 1f
  cmp FR_IT,d0                     /* borders: Border -5..+5 (2026-11-18) */
- beq 1f
- cmp TB_IT,d0                     /* v0.28 Tone Balance */
  beq 1f
  cmp 5399,d0                      /* v0.25 Shading: these glyphs, in line with its picture (owner: its number sat low) */
  beq 1f
@@ -6325,10 +6149,7 @@ rd_b5:
  jmp rdb_none
 6:
  cmp AB_IT,d0
- beq 7f
- cmp GM_IT,d0
  bne 8f
-7:
  mov rd15_b,a0
  mov 15,d3
  jmp rdb_none
@@ -6337,15 +6158,9 @@ rd_b5:
  beq 1f
  cmp 5397,d0
  beq 1f
- cmp BK_IT,d0
- beq 1f
- cmp WH_IT,d0
- beq 1f
  cmp GL_IT,d0
  beq 1f
  cmp FR_IT,d0                     /* borders: Border -5..+5 (2026-11-18) */
- beq 1f
- cmp TB_IT,d0                     /* v0.28 Tone Balance */
  beq 1f
  cmp 5399,d0                      /* v0.25 Shading (as rd_a) */
  beq 1f
@@ -7297,10 +7112,7 @@ fl_mk:
  mov d0,(4,a0)
  add 8,a0
  mov fl_slab,a1
- mov SAT_AG - 8,d1
- call ub_cpy,[],0                 /* a0 -> the block + SAT_AG */
- mov fl_sagd,a1                   /* #64: "Sat. All [INFO]" sits in .ext13 (no room in this section) */
- mov SAS4,d1
+ mov SAT_LEN - 8,d1
  call ub_cpy,[],0
  mov LV_BLK,d0                    /* film test 9: the shooting screen's "FILM N" block, no pictures yet */
  call malloc,[],4
@@ -8447,8 +8259,8 @@ e_sall:
 /* ed_l / ed_r <- COLOR1-4 editor records +20 / +24 (stock 0x6122471c / 0x61224c1c: left / right, events 0x9008 /
  * 0x900a, which move the colour cursor; the front dial sends them too; CALLS, d0 event, d1 arg, a0 parent): W_SALL, on
  * Saturation with all colours, nothing (that would leave all colours for the hidden single-colour page) -> d0 1. Else
- * on every page but Saturation, a step that lands on all colours (between slices 1 and 12) takes one step more: all
- * colours means nothing there. The dial reaches all colours only from slices 1 and 12, so only 2197 + k says 255. Anything else: registers as at entry, jmp stock. Frame as ed_info: (4) d1, (8) a1,
+ * on every page, a step that lands on all colours (between slices 1 and 12) takes one step more: there is no all
+ * colours choice. The dial reaches all colours only from slices 1 and 12, so only 2197 + k says 255. Anything else: registers as at entry, jmp stock. Frame as ed_info: (4) d1, (8) a1,
  * (12) 2197 + k, (16) value, (20) d0, (24) a0. */
  .macro EDLR stock
  movm [d2,d3,a2,a3],(sp)
@@ -8488,9 +8300,6 @@ e_sall:
  add 2197,d2
  mov d2,(12,sp)
  PVAL 8f
- movbu (AXIS,a2),d0
- cmp 0,d0
- beq 8f                           /* Saturation: all colours stay one step of the dial, as stock */
  mov 2,d3                         /* steps left: on all colours, one more */
 7:
  mov (24,sp),a0
@@ -8541,8 +8350,7 @@ rs_pos:
  jmp rsp_back
 
 /* gd_s0 <- jmp from gd_set's stock-guide path (its frame, `ret [d2,a2],8`), a0 = GDESC, a2 = P, d0 = page: on
- * Saturation (W_SONE: one colour, the camera's "Color All [INFO]") our "Saturation [INFO]" (P+SATB), and without W_SALL
- * our "Sat. All [INFO]" in SDESC; else the camera's. */
+ * Saturation our "Saturation [INFO]" (P+SATB), else the camera's. */
 gd_s0:
  .if W_SALL && W_SONE
  cmp 0,d0
@@ -8556,37 +8364,16 @@ gd_s0:
  mov d1,(12,a0)
  ret [d2,a2],8
 8:
- .elseif !W_SALL                  /* gd_sel puts SDESC back only without W_SALL */
- cmp 0,d0                         /* #64: "Saturation [INFO]" in this descriptor (one colour), "Sat. All [INFO]" */
- bne 8f                           /* in SDESC (all colours, 175 wide as ours) */
+ .elseif !W_SALL
+ cmp 0,d0
+ bne 8f
  mov (SATB,a2),d1
  cmp 0,d1
  beq 8f
- mov d1,d2
  add SAT_SG,d1
  mov d1,(16,a0)
  mov SGS,d1
  mov d1,(12,a0)
- mov SDESC,a0
- movhu (a0),d1
- cmp 14,d1
- bne 7f
- movhu (2,a0),d1
- cmp SDESC_W,d1
- bne 7f
- movhu (4,a0),d1
- cmp 50,d1
- bne 7f
- mov (16,a0),d1
- cmp SSTOCK_P,d1
- bne 7f                           /* someone else's: leave it */
- add SAT_AG,d2
- mov d2,(16,a0)
- mov SAS,d1
- mov d1,(12,a0)
- mov SAT_GW,d1
- movhu d1,(2,a0)
-7:
  ret [d2,a2],8
 8:
  .endif
@@ -8616,30 +8403,18 @@ gd_sel:
  mov d2,(16,a0)
 13:
  .if !W_SALL
- mov (SATB,a2),d1                 /* #64: our pictures in either guide (gd_s0) -> the camera's, so gd_set takes the */
+ mov (SATB,a2),d1                 /* #64: our picture in the guide (gd_s0) -> the camera's, so gd_set takes the */
  cmp 0,d1                         /* guide as stock again */
  beq 15f
  mov GDESC,a0
  mov (16,a0),d2
  sub d1,d2
  cmp SAT_LEN,d2
- bcc 14f
+ bcc 15f
  mov GSTOCK_S,d2
  mov d2,(12,a0)
  mov GSTOCK_P,d2
  mov d2,(16,a0)
-14:
- mov SDESC,a0
- mov (16,a0),d2
- sub d1,d2
- cmp SAT_LEN,d2
- bcc 15f
- mov SSTOCK_S,d2
- mov d2,(12,a0)
- mov SSTOCK_P,d2
- mov d2,(16,a0)
- mov SDESC_W,d2
- movhu d2,(2,a0)
 15:
  .endif
  .if W_SALL
@@ -8756,6 +8531,20 @@ gd_sel:
  * and Light equal), so a film's '*' marks what was changed on it. Anything else: ed_isdef as before. Locals (4) id,
  * (8) record offset. */
 fl_isdef:
+ mov d0,d1                        /* menu-order: Halation with its Radius, Film Grain with its Size, Vignette */
+ exthu d1                         /* Correction with Shading (rowpages.s) */
+ add -HLB,d1
+ cmp 4,d1
+ bcs 1f
+ add HLB - GSB,d1
+ cmp 4,d1
+ bcs 1f
+ add GSB - VFB,d1
+ cmp 4,d1
+ bcc fl_isdef0
+1:
+ jmp mo_def
+fl_isdef0:
  mov d0,(4,sp)
  PVAL 90f
  mov (LPTR,a2),d1
@@ -9064,6 +8853,8 @@ fl_fch:
  call cv_jset,[d2,d3,a2,a3],20
  cmp 0,d0
  bne 7f
+ mov (TORG,a2),a1                 /* film-star fix: cv_jset (ck_cmp) moves a1: the EDITS image again, or a film whose mix or curves */
+ add TWO,a1                       /* were touched compared junk with its record and got a '*' only while not on its COLOR */
  mov (4,sp),d0
  mov d0,d1
  asl 6,d1
@@ -9371,7 +9162,8 @@ fd_lo:                            /* #91: the last photo's Low ISO Processing as
  * joins crossfaded: fewer repeats than g3's full-width strips. Otherwise P = 768 (the whole tile that way, rows by
  * tg_put). tg_bad = 1 when anything fails (the code block then gives the texture no weight: no grain rather than a
  * wrong one). Time (ms) -> tg_ms, count tg_n, the fast way tg_nf.
- * Locals: (0) call slot, (4) bus, (8) work (malloc), (16) start, (20) failed. The rest in the work buffer (GW_X). */
+ * Locals: (0) call slot, (4) bus, (8) work (malloc), (12) the parameter table (tg_g4p / tg_g4bw), (16) start, (20)
+ * failed. The rest in the work buffer (GW_X). */
  .set TG_ROWB, 3072
  .set TG_HALF, 768 * TG_ROWB
  .set TG_BAND, 128
@@ -9431,7 +9223,9 @@ tg_fill:
  mov 0x9e3779b9,d1
  mul d1,d0
  mov d0,(tg_sb)
- movbu (tg_own),d0                /* the size: 1 Fine, 2 Medium, 3 Coarse (more: 3) */
+ movbu (tg_own),d0                /* the size: 1 Fine, 2 Medium, 3 Coarse (more: 3); + 8 black and white */
+ mov d0,d1
+ and 7,d0
  cmp 4,d0
  bcs 1f
  mov 3,d0
@@ -9442,6 +9236,12 @@ tg_fill:
 1:
  movbu d0,(tg_w)
  mov d0,d2
+ mov tg_g4p,d0                    /* black and white: tg_g4bw's rows (swaprow.s), no Cb / Cr noise (all 128) */
+ btst 8,d1
+ beq 1f
+ mov tg_g4bw,d0
+1:
+ mov d0,(12,sp)
  mov TG_WORK,d0
  call malloc,[],4
  cmp 0,a0
@@ -9465,7 +9265,8 @@ tg_fill:
  add -1,d0
  mov G4_PAR,d1
  mul d1,d0
- add tg_g4p,d0
+ mov (12,sp),d1                   /* tg_g4p, or tg_g4bw for black and white */
+ add d1,d0
  mov d0,(CX_PAR,a3)
  mov (4,sp),d0                    /* the fast way when the whole tile is in one 128 MB window segment */
  mov 768,d1
@@ -10819,7 +10620,7 @@ tg_ms:                            /* the last tile's time in ms (g1b; g1 logged 
  .long 0
 tg_nf:                            /* g3: tiles made the fast way (band + strips) */
  .long 0
-tg_own:                           /* set by the code block's xb_tex around TXGET: our tile's size 1..5, 0 = stock */
+tg_own:                           /* set by the code block's xb_tex around TXGET: our tile's size 1..5 (+ 8: black and white, grey), 0 = stock */
  .byte 0
 tg_bad:                           /* 1: the last tile was not written (the code block gives the texture no weight) */
  .byte 0
@@ -11067,6 +10868,126 @@ gs_zk:
  mov 4,d1
  jmp ck_zx
  .balign 4
+
+/* The look in the photo (issue #115, iancw; docs/FORMATS.md "XMP fields"): the JPEG's XMP writer (entry 0x60455cfa,
+ * called once per JPEG) copies the camera's 2301-byte packet 0x62a982e6 into the photo's APP1 segment at d2 (ROM memcpy
+ * at 0x60455d32), then returns d2 + 2301 (stock 0x60455d39: `mov 2301,a0; add d2,a0`, then `ret [d2],8` at 0x60455d3e).
+ * One hook after that copy: code block +160 (xb_xmp) writes the look into the COPY at d2, so the camera's own packet
+ * (also copied for other files, e.g. a RAW's) is never changed. iancw's build (v0.40.3, camera-tested 2026-11-26) wrote
+ * the camera's packet before the copy and put it back after it with a second hook; this does the same with one.
+ * Only d2 is live (the output pointer; xb_xmp keeps every register but d0). No block: the stock writer. */
+.section .hook_xmp,"ax"
+ jmp xm_g                         /* stock 0x60455d39: 24 fd 08 f1 68 */
+
+.section .ext1,"ax"
+xm_g:                             /* section gate (tools/test/static_check.py, section order): section 6 (s_xmp, the code
+                                     block) ready? Else the stock instructions. d0 is free (the writer returns a0) */
+ mov (SEC_READY),d0
+ and 0x20,d0
+ beq 1f
+ jmp s_xmp
+1:
+ mov 2301,a0
+ add d2,a0
+ jmp xmp_back
+
+.section .ext11,"ax"
+s_xmp:
+ add -16,sp
+ call xp,[],0
+ beq 9f
+ add 160,a1
+ mov d2,a0                        /* the packet as copied into this JPEG */
+ calls (a1)
+9:
+ add 16,sp
+ mov 2301,a0
+ add d2,a0
+ jmp xmp_back
+
+/* xm_ext (the code block's XM_EXT; XMP fields v2, docs/FORMATS.md "XMP fields (v2)"): `call xm_ext,[d2,d3,a2,a3],20` from
+ * xb_xmp after pf_capto, d2 = COLOR k, a3 = its 88-byte scratch record (pf_capto's 64 at +0) -> +64..+87 from COLOR k's
+ * curves slot now (live[k], cv_lk), read as ex_cd1 reads it for the om3.2 photo code:
+ *   +64..+78 the R, G, B curves' 5 points each (the slot's values 0, 2, 3, 4, 5 of each 6; value 1 is spare),
+ *   +79..+84 the colour mix (hue R, strength R, hue G, strength G, hue B, strength B), -7..7 as the slot keeps them,
+ *   +85 Film Grain strength 0..5 (0 when the record's grain level +51 is 0; else the slot's grain byte G's 1..5 when
+ *       given (bit 7), else the level's 2 / 3 / 5), +86 Grain Size 1 Fine, 2 Medium, 3 Coarse (Medium unless G gives it),
+ *   +87 the Channel Swap row's value 0..10 (sw_of; black and white: 6 + its filter, the slot's +1, sw_flt).
+ * Uses d0, d1, a0, a1, MDR; d2, d3, a2, a3 come back. */
+xm_ext:
+ mov d2,d0
+ call cv_lk,[],0                  /* a0 = live[k] */
+ mov a3,a1
+ add 64,a1
+ mov 3,d3
+1:                                /* each curve: value 0, then 2..5 */
+ movbu (a0),d0
+ movbu d0,(a1)
+ inc a1
+ add 2,a0
+ mov 4,d1
+2:
+ movbu (a0),d0
+ movbu d0,(a1)
+ inc a0
+ inc a1
+ add -1,d1
+ bne 2b
+ add -1,d3
+ bne 1b
+ mov 6,d1                         /* the colour mix: slot +18..+23 -> +79..+84 */
+3:
+ movbu (a0),d0
+ movbu d0,(a1)
+ inc a0
+ inc a1
+ add -1,d1
+ bne 3b
+ movbu (51,a3),d2                 /* the grain level 0..3; a0 = slot +24 (flags), a1 = record +85 */
+ movbu (1,a0),d3                  /* G */
+ clr d0
+ cmp 0,d2
+ beq 5f
+ btst 0x80,d3
+ beq 4f
+ mov d3,d0
+ and 7,d0
+ cmp 1,d0
+ blt 4f
+ cmp 5,d0
+ ble 5f
+4:
+ mov d2,d0                        /* the level's strength: 1 -> 2, 2 -> 3, 3 -> 5 */
+ inc d0
+ cmp 3,d2
+ bcs 5f
+ mov 5,d0
+5:
+ movbu d0,(a1)
+ mov 2,d0                         /* Grain Size: Medium */
+ cmp 0,d2
+ beq 6f
+ btst 0x80,d3
+ beq 6f
+ mov d3,d1
+ lsr 3,d1
+ and 3,d1
+ cmp 3,d1
+ bcc 6f
+ mov d1,d0
+ inc d0
+6:
+ movbu d0,(1,a1)
+ movbu (a0),d1                    /* Channel Swap */
+ call sw_of,[],0
+ cmp 6,d0
+ bcs 7f
+ movbu (-23,a0),d1
+ call sw_flt,[],0
+ add d1,d0
+7:
+ movbu d0,(2,a1)
+ ret [d2,d3,a2,a3],20
 
 /* ------------------------------------------------------------------ split toning (v0.26)
  * research/NOTES.md "Split toning": the RGB gamma stage (0x60516ad9) copies the picture-mode curve into the job three
@@ -11982,7 +11903,7 @@ fl_scr:
  jmp ar_get                       /* v0.27 stock 0x610833b3 (the key dispatcher's value read): mov d0,d2; mov 3413,d1;
                                    * mov d1,d0 (5 bytes) */
 .section .hook_dl,"ax"
- jmp dl_look                      /* #37 stock 0x610ba015 (the state block walk's end): cmp 0,a2; beq; mov sp,a0 */
+ jmp pm_look                      /* #137 Picture Mode on a button (pmbtn.s pm_look), then #37 dl_look; stock 0x610ba015 (the state block walk's end): cmp 0,a2; beq; mov sp,a0 */
 .section .hook_ex,"ax"
  jmp ex_hook                      /* v0.27: the film's name in the photo's EXIF (ex_hook) */
  .byte 0xcb, 0xcb, 0xcb
@@ -12272,6 +12193,7 @@ lg_write:                         /* frame 40: (0) call slot, (4) handle */
  call lg_cmc,[d2,d3,a2,a3],24     /* CUSTOM MODES (the same) */
  call lg_btc,[d2,d3,a2,a3],24     /* BUTTONS AND DIALS (the same) */
  call cr_txt,[d2,d3,a2,a3],24     /* CROP MODES (crop.s) */
+ call hz_txt,[d2,d3,a2,a3],24     /* #167 lv3: LEVEL (level.s, diagnostic) */
  call lg_evt,[d2,d3,a2,a3],24     /* the last 32 events, newest first */
  mov (lg_cur),a0                  /* camera: fopen "w" does not truncate (dl3, 2026-11-10): always the same length, */
  mov lg_bend,a1                   /* spaces after the text, CR LF last; dl8: only up to where the last report's text */
@@ -12728,6 +12650,8 @@ hl_tn:                            /* photos timed */
  .long 0
 hl_spv:                           /* speed-1: the stack address seen by the last hl_run / tg_fill (debug log) */
  .long 0
+hl_cp:                            /* the colour table hl_run / hr_run add (hl_sel: hl_cb, or hl_c0 for black and white) */
+ .long hl_cb
 tg_spv:
  .long 0
 hl_c2:                            /* pass C reached on this photo */
@@ -13626,7 +13550,9 @@ lg_sum:
  call fd_log,[d2,d3],12           /* #91: Low ISO Processing and the photos given the Detail processing (ext4) */
  call fnl_log,[d2,d3,a2,a3],24     /* #31 fl2: Fn lever flips, Drive / Subject Detection kept and put back (fnlever.s) */
  call ds_log,[d2,d3,a2,a3],24      /* Dial Swap: on / off, presses (dialswap.s) */
+ call pm_log,[d2,d3,a2,a3],24      /* #137 Picture Mode on a button: presses, opened (pmbtn.s) */
  call ls_log,[d2,d3,a2,a3],24      /* Lowest S/S on a dial: its value, steps (minss.s) */
+ call cv_glog,[d2,d3,a2,a3],24     /* camera test 2: the Curves title's guide object (rgbcurves.inc cv_gfd) */
  LGS vg_l1                        /* gentler Shading s1: our vignettes */
  mov (vg_n),d0
  LGD
@@ -17172,7 +17098,9 @@ ex_fill:
  bne 82b
  ret [d2,d3,a2,a3],20
 
-/* ex_cd1: `call ex_cd1,[d2,d3,a2,a3],20`, a2 = P, d2 = COLOR k, d3 = film j -> ex_code = "om3.1." + 43 characters:
+/* (om3.2, docs/PHOTO_CODE.md: "om3.2." + 64 characters = these 64 values, the curves slot, the grain byte and, from
+ * photo-code-4, the Channel Swap row's value in byte 45; what follows is the om3.1 part, still the first 43.)
+ * ex_cd1: `call ex_cd1,[d2,d3,a2,a3],20`, a2 = P, d2 = COLOR k, d3 = film j -> ex_code = "om3.1." + 43 characters:
  * a 64-byte LOOKS.BIN record of the film, one nibble each (value & 15), two to a byte (32 bytes), base64url
  * (A-Z a-z 0-9 - _), no padding. The camera is in the name so another body (E-P7) can have its own. The Control Panel
  * turns it back into the film (firmware/photocode.py is the reference).
@@ -17187,15 +17115,25 @@ ex_cd1:
  bne 1f                           /* now (live[k]), else the film's built-in curves, mix and (card grain) G */
  mov d2,d0
  call cv_lk,[],0
+ movbu (24,a0),d1                 /* photo-code-4: its Channel Swap 0..5, or 6 black and white (the flags' bits 3..5) */
+ call sw_of,[],0
  movbu (25,a0),d1
  bra 2f
 1:
  mov d3,d0
  call ck_bij,[],4
+ movbu (25,a0),d0                 /* the film's Channel Swap, kept as a slot keeps it (0..5, or 6) */
  movbu (24,a0),d1                 /* card grain: the film's G (CURVES.BIN v2; 0 before) */
 2:
  mov ex_nb + 32,a1
  movbu d1,(12,a1)
+ cmp 6,d0                         /* photo-code-4: byte 45 = the Channel Swap row's value 0..10 (black and white: 6 + */
+ bcs 5f                           /* its filter 0..4, the slot's +1); bytes 46 / 47 stay 0 (spare) */
+ movbu (1,a0),d1
+ call sw_flt,[],0
+ add d1,d0
+5:
+ movbu d0,(13,a1)
  mov ex_nb + 44,a3
 3:
  movbu (a0),d0
@@ -17264,7 +17202,7 @@ ex_cd1:
  add 1,d2
  cmp 32,d2
  bcs 1b
- mov ex_code,a1                   /* om3.2: 45 bytes = fifteen groups of 3, 60 characters */
+ mov ex_code,a1                   /* om3.2: 48 bytes = sixteen groups of 3, 64 characters (photo-code-4; 45 / 60 before) */
  mov ex_cdp,a0
  mov 6,d3
 3:
@@ -17276,7 +17214,7 @@ ex_cd1:
  bne 3b
  mov ex_nb,a0
  mov ex_b64,a3
- mov 15,d3
+ mov 16,d3
 4:
  movbu (a0),d0
  lsr 2,d0
@@ -17340,10 +17278,10 @@ ex_snap:
  .space 32
 ex_txt:
  .space 48
-ex_nb:                            /* om3.2: the record's 32 bytes, the curves slot's 12, the grain byte */
+ex_nb:                            /* om3.2: the record's 32 bytes, the curves slot's 12, the grain byte, Channel Swap, 2 spare (0) */
  .space 48
-ex_code:                          /* "om3.2." + 60 characters + NUL = 67 bytes */
- .space 68
+ex_code:                          /* "om3.2." + 64 characters + NUL = 71 bytes */
+ .space 72
  .balign 4
 ex_rk:                            /* v0.28 pc1: ex_rec holds COLOR ex_rk (-1: none) */
  .long -1
@@ -18881,7 +18819,7 @@ hl_run:
  bcs 90f                          /* no g >= 2 anywhere: nothing changes (h7; was: all g = 0) */
  mov (44,sp),a0                   /* speed-1: hl_cb / hl_cr (512 B) into hl_row's context, before the list */
  add -512,a0
- mov hl_cb,a1
+ mov (hl_cp),a1                   /* black and white: hl_c0's zeros (hl_sel) */
  mov 128,d1
 47:
  mov (a1),d0
@@ -19243,7 +19181,7 @@ hl_sp:
  bne 1b
  bra 9f
 2:
- mov hl_cb,a1
+ mov (hl_cp),a1                   /* black and white: hl_c0's zeros (hl_sel) */
  asl2 d0
  mov a0,d1
  add d0,d1
@@ -21011,6 +20949,9 @@ rc_go:                            /* `call rc_go,[d2,d3,a2,a3],24` from sx_set's
  mov 1,d0                         /* a live dial turn: the dial has moved and the camera's code has not. The camera
                                    * still holds the old mode's settings, so wait for the real code (gx_map, #54) */
  movbu d0,(rc_pend)
+ movbu (rc_fb),d1                 /* #173: after a first look on the dial, the films shown are the mode's: no hold */
+ cmp 0,d1
+ bne 91f
  movbu d0,(lv_hold)               /* #54: the label shows no picture until then */
  bra 91f
 03:
@@ -21033,6 +20974,7 @@ rc_go:                            /* `call rc_go,[d2,d3,a2,a3],24` from sx_set's
  call nf_post,[d2,d3,a2,a3],28    /* p1: ss_post, the set's own rows; ss_mask = the COLORs still put back; #86: and
                                      the COLORs on films a new set changed (newfilms.s) */
  clr d2
+ movbu d2,(rc_wbm)
 1:
  mov 1,d0                         /* p1: only the COLORs ss_post left to put back */
  asl d2,d0
@@ -21051,13 +20993,50 @@ rc_go:                            /* `call rc_go,[d2,d3,a2,a3],24` from sx_set's
  mov (rc_n),d0
  inc d0
  mov d0,(rc_n)
+ mov 1,d0                         /* #174: and its WB, if the camera is on it (below) */
+ asl d2,d0
+ movbu (rc_wbm),d1
+ or d1,d0
+ movbu d0,(rc_wbm)
 2:
  inc d2
  cmp 4,d2
  bcs 1b
+ movbu (rc_wbm),d0                /* #174: a custom mode's own WB (saved with it, before Caduceus say) came with the
+                                   * camera's recall too; the film on screen gets its own back (fw_apply), as at a film
+                                   * pick. Before: the film ran with the mode's WB, showed a '*', and the next pick
+                                   * saved that WB into it (fw_keep). Only the COLORs put back above. */
+ cmp 0,d0
+ beq 3f
+ call fw_nf,[d2,d3,a2,a3],24
+3:
  clr d0
  movbu d0,(rc_ab)
  call ss_wr,[d2,d3,a2,a3],20      /* p1 */
+ movbu (cm_code),d0               /* #173: a first look on the dial's position (a power-on: the camera's code still
+                                   * 0) came before the camera recalled the mode's own settings, so a custom mode's
+                                   * saved COLOR values (from before Caduceus, say) land on top of the films after it.
+                                   * Look again once the real code is there (gx_map), as a new entry into the set: an
+                                   * untrusted custom mode gets its films put back then (ss_post). Same group, so cm_go
+                                   * switches nothing. Trusted sets (P group, a custom mode with films of ours): the
+                                   * camera's values are their films', so no second look (it would read their kept rows
+                                   * over newer changes). */
+ clr d1
+ cmp 0xc0,d0
+ bcs 04f
+ movbu (cm_grp),d0
+ cmp 5,d0
+ bcc 04f
+ call ss_trust,[],0
+ clr d1
+ cmp 0,d0
+ bne 04f
+ mov 1,d1
+ movbu d1,(rc_pend)
+ mov 0xff,d0
+ movbu d0,(ss_cur)
+04:
+ movbu d1,(rc_fb)
 9:
  call lv_end,[],4                 /* #54: every way out but the wait: the label back, redrawn */
 91:
@@ -21122,6 +21101,10 @@ rc_n:
 rc_w:
  .long 0
 rc_pend:
+ .byte 0
+rc_fb:                            /* #173: 1 after a look on the dial's position, until the look at the real code */
+ .byte 0
+rc_wbm:                           /* #174: the COLORs rc_put put back this look (bit k) */
  .byte 0
 
 /* ---- The shooting screen's label during a live dial turn (#54, owner 2026-11-15: no picture while the switch waits).
@@ -25069,11 +25052,16 @@ bb_l:
  .include "peakhp.s"              /* peaking from the menu: the routines in the shooting sequence (ext16) */
  .include "peakmenu.s"            /* peaking from the menu: the MF Assist rows, the hooks, PEAK, stays on (ext16) */
  .include "hbar.s"                /* wheel-hsl-view: the H / S / L bar under the colour wheel (ext15) */
- .include "stwheel.s"             /* split-tone strip w1: two small wheels and Balance on the Split toning row (ext15) */
+ .include "stwheel.s"             /* split-tone strip w1: two small wheels and Balance on the Split toning row (ext11) */
  .include "splitrow.s"            /* the Split toning row: the Shadows / Highlights wheels on their own row (ext15) */
+ .include "rowpages.s"            /* menu-order: the row pages (Halation, Film Grain, Corrections, Glow / Clarity), all values at once (ext11) */
+ .include "hvbars.s"              /* hsl-swatches: the two bars' colours painted on Picture Mode's view (ext15, hook at 0x61050bbb) */
+ .include "rowtitle.s"            /* #159: the row pages' titles drawn by the camera (DrawText at the picture draw's end; ext16) */
  .include "abkt.s"                /* #114: COLOR 1-4 out of ART BKT (ext6) */
  .include "gridlines.s"           /* #104: Cross and Ticks in the Displayed Grid list (ext1, ext13, ext14, ext15) */
  .include "fnlever.s"              /* #31: the Fn lever keeps Drive / Subject Detection per position (ext1, ext16) */
  .include "dialswap.s"             /* Dial Swap: a button switches the dials to the other lever position's jobs (ext16) */
 .include "swaprow.s"              /* Channel Swap: the Channel Swap row (ext16) */
+.include "pmbtn.s"                /* #137: Picture Mode on a button (ext16) */
 .include "minss.s"                /* Lowest S/S on a dial: a Dial Function choice for A that steps ISO-A Lowest S/S (ext16) */
+.include "level.s"                /* #167: the level gauge as a horizon line (ext11) */

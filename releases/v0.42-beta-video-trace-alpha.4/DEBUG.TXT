@@ -1,0 +1,8 @@
+Caduceus OM-3 video-trace alpha.4: logging switch.
+
+The kit copies this file to OM3MOD/DEBUG.TXT automatically. Leave it on
+the card during the test. Half-press and release the shutter, then wait
+about five seconds. The output is OM3MOD/CADLOG.TXT. Read TESTING.txt first.
+
+Removing this marker and power-cycling stops log files. The dispatcher
+observer still runs in memory until this firmware is replaced.

@@ -8,7 +8,9 @@ What changed in each version of Caduceus for OM-3, newest first. To install or u
 
 | Version | Released | What's new |
 |---|---|---|
-| [v0.41.1-video-trace-alpha.3](releases/v0.41.1-video-trace-alpha.3/NOTES.md) | Local test kit (2026-12-13) | Earlier dispatcher/startup metadata, route coverage diagnostics and automatic debug-marker setup; not a video fix |
+| [v0.42-beta-video-trace-alpha.4](#v042-beta-video-trace-alpha4-unofficial-diagnostic-version) | 2026-12-18 (fork prerelease) | Syncs the video diagnostics and checkbox with upstream `main` at `76af19c`; not a confirmed video fix |
+| [v0.42-beta](#v042-beta-test-version) | 2026-12-16 (test version) | Picture Mode's new row pages in the camera's own look (by crombach); Picture Mode on a button; black and white films on Channel Swap; even hue steps (#172); the whole look in each photo's XMP (by iancw); a Level Gauge choice: Standard or a Caduceus horizon line; fixes for #184 and custom modes saved on stock firmware; one release with both builds (flashed and SD card) |
+| [v0.41.1-video-trace-alpha.3](releases/v0.41.1-video-trace-alpha.3/NOTES.md) | 2026-12-13 (fork prerelease) | Earlier dispatcher/startup metadata, route coverage diagnostics and automatic debug-marker setup; not a video fix |
 | [v0.40.3-video-sharpening-alpha.2](#v0403-video-sharpening-alpha2-unofficial-diagnostic-version) | 2026-12-01 (unofficial diagnostic version) | Corrected published settings read; native request/setting/gain summaries; recorded-video result unconfirmed |
 | [v0.40.3-video-sharpening-alpha.1](#v0403-video-sharpening-alpha1-unofficial-test-version) | 2026-12-01 (unofficial test version) | Fork-only global Video Sharpening Off checkbox; emulator-tested, not camera-tested |
 | [v0.41.1](#v0411) | 2026-12-12 | The Fn lever's Drive and Subject Detection kept for each custom mode (#144); also as a new **SD card release** (only a small loader flashed, Caduceus read from the card) |
@@ -69,6 +71,11 @@ What changed in each version of Caduceus for OM-3, newest first. To install or u
 Versions are named v0.N from v0.18 on. Earlier builds were called "test N" while they were tried on the camera; the
 same number is used here (test 17 = v0.17).
 
+## v0.42-beta-video-trace-alpha.4 (unofficial diagnostic version)
+
+The fork's sharpening toggle and dispatcher diagnostics on upstream `main` at `76af19c`. The recording-path
+coverage gap is still open. Camera version `0.42-s4`; see the [tester instructions and rollback](releases/v0.42-beta-video-trace-alpha.4/TESTING.txt).
+
 ## v0.40.3-video-sharpening-alpha.2 (unofficial diagnostic version)
 
 Alpha.1 showed no recorded-video effect in a tester's Natural/+2 case. Alpha.2 reads the published uncached settings
@@ -82,6 +89,37 @@ Fork-only experimental pre-release, based on v0.40.3. A global **Video Sharpenin
 kept across power-off. Intended for supported video/live-view processing classes; tested saved-still request
 outputs remain stock. Not camera-tested, not proof of all-format coverage and not an upstream video feature.
 Camera version: `0.40.3-s1`. See the [test instructions and rollback](releases/v0.40.3-video-sharpening-alpha.1/NOTES.md).
+
+## v0.42-beta (test version)
+A test version (a GitHub pre-release; v0.41.1 stays the current version). Everything merged since v0.41.1,
+camera-tested 2026-12-16 as both builds (flashed and SD card), each part also on its own before.
+- **Picture Mode reordered, with new pages** (#152, by crombach): one Tone Curve row (Tone / Red / Green / Blue on one
+  page, INFO steps through them), Color Mix, and Halation, Film Grain, Corrections (Vignette and Noise Filter) and
+  Glow / Clarity each on one page with all their values; WB Compensation after Channel Swap; Shading the camera's own
+  row again.
+- **Those pages in the camera's own look** (#163, #169 and #180 by crombach, #179): the camera's grey band, titles and
+  values in the camera's font, the camera's knob and dial signs; the H/S/L and Split Tone sliders as colour gradients,
+  with the camera's Reset hint visible.
+- **Picture Mode on a button** (#137, #157): a new choice in every stills Button Function list; one press opens Picture
+  Mode.
+- **Black and white films** (#158): B&W, B&W Yellow, Orange, Red and Green at the end of the Channel Swap row, with grey
+  Halation and grain; the photo code om3.2 carries them (#170).
+- **Even hue steps** (#172, #189): every colour turns about 6° for each Hue step, about ±30° at ±5.
+- **The look in each photo** (#171, #115, #192, iancw's work): every JPEG on COLOR 1-4 gets its look as readable fields
+  in its XMP, from v2 with the RGB curves, colour mix, Film Grain, Channel Swap and the camera body; LookLab reads them
+  back.
+- **A Level Gauge choice** (#167, #178, #186, #190): Standard (the default, the camera's own) or Caduceus, one horizon
+  line that turns and moves with the camera, in its colours, with a "Level Line Shows" choice, also pointing down or
+  up, upside down and in the viewfinder.
+- **Fixes:** the H/S/L row opens on Hue (#188); the full Super Control Panel shows 5:4 / XPan / 21:9 in its Image
+  Aspect box (#184); custom modes saved on stock firmware keep the films' settings and WB (#173, #174); no false '*' on
+  a film in the Picture Mode list (#161); on the SD card build, the ▲ and ◀ Button Function lists are no longer blank
+  (#157).
+- **Different from v0.41.1:** the Picture Mode rows' order and look; Hue steps even for every colour (the films that
+  come with it look as before; Hue in your own looks turns by the new amount); the H/S/L row opens on Hue; in a custom
+  mode saved on stock firmware a film uses its own WB, not the mode's.
+- **One release, both builds:** the release holds the flashed build and the SD card build (the launcher asks which).
+- The Firmware Version screen shows "0.42-beta".
 
 ## v0.41.1
 

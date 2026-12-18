@@ -1,0 +1,117 @@
+OM-3 VIDEO TRACE ALPHA.4 - READ BEFORE INSTALLING
+
+This is an unofficial diagnostic build from the ahavriluk fork, based on
+upstream main at 76af19c. It is not a confirmed video sharpening fix.
+Earlier tests showed no recording difference at Natural, Sharpness +2.
+This kit collects evidence about that case; it is not for normal use.
+
+Installing modified firmware writes to the camera's internal memory and
+can disable it. No actual camera was used to verify this build. Test only
+if you accept the risk; do not use it on an essential or only camera.
+
+1. GENERATE FILES ON YOUR COMPUTER
+
+You need a supported OM SYSTEM OM-3 on official firmware 1.1, a fully
+charged battery, an SD card, and your own backup of photos and settings.
+Extract the whole alpha.4 test-kit ZIP. No OM firmware is in the ZIP.
+
+Windows: open "Make SD card files (Windows).bat".
+Mac: open "Make SD card files (Mac).command".
+Linux: run "bash 'Make SD card files (Linux).sh'" from the extracted kit.
+
+The launchers select v0.42-beta-video-trace-alpha.4. The patcher looks
+for the exact official 1.1 input and checks its SHA-256; it can also get
+it from OM. If offered automatic card copy, answer N.
+
+In "SD card files", check for:
+  DCOLYMP/E1479999.BIN   this generated update
+  OM3MOD/CODE.BIN        matching card-side code (not film data)
+  OM3MOD/DEBUG.TXT       logging switch, included automatically
+  README.txt            this procedure
+
+Check the generated update and CODE.BIN against SHA256SUMS in the
+release folder. Confirm "Keep on your computer/VERSION.txt" names
+v0.42-beta-video-trace-alpha.4. Keep that folder OFF the card; its
+restore/E1479999.BIN is the unchanged official file for rollback.
+Use a fresh output folder so old generated files cannot be mixed in.
+
+2. INSTALL ONLY IF YOU ACCEPT THE RISK
+
+Read docs/INSTALL.md for the firmware-update precautions. Use the files
+from step 1, not the upstream download or the SD-loader variant.
+
+- Back up the card. With the camera OFF and a full battery, copy DCOLYMP
+  to the root of the card, next to DCIM. Back up the previous CODE.BIN.
+- Copy only this kit's CODE.BIN and DEBUG.TXT into the card's OM3MOD.
+  Leave your own FILMS.BIN, other film files and saved settings alone.
+- Eject, put the card in the camera, and hold OK while switching on.
+  Keep holding until updating starts. Wait during the steady light.
+  DO NOT switch off, remove the card or open the battery door.
+- A blinking light indicates completion. Switch off. Remove just
+  DCOLYMP/E1479999.BIN from the card on the computer to avoid reapplying
+  it. Leave DEBUG.TXT and matching CODE.BIN in OM3MOD.
+
+Camera Firmware Version should show Caduceus 0.42-s4. In the log, look for:
+  Build: v0.42-s4 (video-trace-alpha.4; 76af19c; diagnostic)
+
+3. VERIFY LOGGING BEFORE RECORDING
+
+Start in VIDEO dial mode. Half-press and release the shutter without
+taking a photo, wait five seconds, switch off and check OM3MOD on the
+card. CADLOG.TXT is the OUTPUT; DEBUG.TXT is the INPUT.
+
+Confirm CADLOG.TXT has the Build line above and "VIDEO DISPATCH (s3)".
+If missing, stop and try the same logging-only check in PHOTO mode.
+Report the version and the OM3MOD folder contents. Do not repeatedly
+reflash or record more clips to troubleshoot a missing log.
+
+4. RECORD STOCK A / OFF / STOCK B
+
+Use the video dial, standard colour, Natural, and Sharpness +2. Keep
+resolution, frame rate, codec, quality, noise settings and stabilisation
+identical. Use a fixed camera, detailed stationary scene, stable light
+and fixed focus and exposure/white balance where practical.
+
+For each of three clips, start with a normal power-on (no OK held):
+
+1) Go to Custom menu > 4. Information > Camera Info Settings >
+   Information 1 > Video Sharpening Off (last row). Uncheck for Stock A
+   and Stock B, check for Off. If the menu is unavailable in video, set
+   it in photo mode and then return to video. The checkbox is global.
+2) Exit the menu. Half-press and release the shutter, wait five seconds
+   for the baseline log, then record 10-15 seconds. Stop with REC.
+   Do not half-press again between the baseline and recording.
+3) Half-press and release once after REC stops. Wait five seconds,
+   switch off, and save that clip's CADLOG.TXT before the next test.
+   Use Stock-A-CADLOG.txt, Off-CADLOG.txt and Stock-B-CADLOG.txt.
+
+Keep the original clips and label which belongs with each log. Report the
+recording settings, lens/firmware, version, visible changes (recording
+and live view separately) and any abnormal behavior. Stop testing if
+the camera behaves oddly. No-effect footage and logs are useful too.
+Review all files before sharing and do not include serial numbers.
+Tester thread: https://github.com/ahavriluk/caduceus-om3/discussions/2
+
+The trace's "incoming O8" is before dispatch, not the final gain. The
+separate gain summary samples a narrower hook. Both can include live
+view, not just encoded frames. Missing/unknown/overflow fields are not
+proof that sharpening was removed.
+
+5. DISABLE OR ROLL BACK
+
+Unchecking the box returns eligible requests to stock gain behavior.
+Removing DEBUG.TXT and power-cycling stops log output, not the observer.
+Neither action replaces the flashed test firmware.
+
+To leave the diagnostic build, save logs and generate a known upstream
+build in a separate output directory. With Python installed, run:
+  Windows: py -3 firmware\patch.py --release v0.41.1 --out rollback-card
+  Mac/Linux: python3 firmware/patch.py --release v0.41.1 --out rollback-card
+Verify VERSION.txt and copy the matching CODE.BIN with the update.
+Keep your backed-up film files rather than overwriting them by default.
+
+To return to official OM-3 firmware 1.1, copy the saved original
+"Keep on your computer/restore/E1479999.BIN" as DCOLYMP/E1479999.BIN on
+the card and follow the same battery and update precautions. Remove the
+diagnostic marker (or use a separate card) once you have saved the logs.
+Ordinary rollback is not guaranteed recovery for a camera that cannot boot.

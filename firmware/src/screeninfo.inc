@@ -6,7 +6,7 @@
                                    * time left, split from Remaining Files) */
  .set ST_RMT, 0x7f65              /* rt1: our string "Remaining Movie Time" (st_get), the row of item 17 */
  .set VSB, 0x7d60                 /* one global Video Sharpening Off tick, not a per-display hide bit */
- .set ST_VS, 0x7f8d               /* after Channel Swap's strings; 0x7f75 now belongs to Peaking */
+ .set ST_VS, 0x7f97               /* after Channel Swap's extended range, ST_SWS + 0..10 */
  .set SI_C, 0x6295c700            /* M image 0x62920700 + 0x3C000 */
  .set SI_U, 0xa295c700
  .set SI_MAGIC, 0x49334d4f        /* "OM3I" */

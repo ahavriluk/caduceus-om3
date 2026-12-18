@@ -17,7 +17,7 @@ vs_gate:
  movhu d1,(4,a0)
  ret [d2,d3,a2,a3],88
 
-.section .ext11,"ax"              /* section 6: upstream now fills .ext15; use its checked .ext11 free space */
+.section .ext15,"ax"              /* section 6, behind the existing readiness gate */
 vs_gain:
  add -40,sp
  mov d0,(4,sp)

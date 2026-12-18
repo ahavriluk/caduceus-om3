@@ -1,7 +1,7 @@
 ---
 date: 2026-12-10
 status: analysis
-areas: [bugs]
+areas: [tooling]
 seq: 277
 ---
 

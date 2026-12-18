@@ -4,10 +4,9 @@
 > This is an unofficial, experimental change to the camera's firmware. You use it at your own risk (see
 > [Safety](../README.md#safety)). Read this page once all the way through before you start.
 
-> **Unofficial local dispatcher-trace alpha.3:** this branch is a camera-unverified test fork. Follow its
-> [tester procedure](../releases/v0.41.1-video-trace-alpha.3/TESTING.txt) for the supplied local ZIP,
-> version selection, limitations and rollback. The upstream download in step 1 below does **not** contain the
-> sharpening toggle. This branch's launchers select the alpha explicitly rather than offering a default version.
+> **Unofficial dispatcher-trace alpha.4:** follow the [tester procedure](../releases/v0.42-beta-video-trace-alpha.4/TESTING.txt)
+> for the fork's camera-unverified test kit and rollback. It is a flashed build only, not the upstream SD card build.
+> The upstream download below does **not** contain the sharpening toggle. The fork's launchers select alpha.4 explicitly.
 
 Installing takes about 15 minutes. You make the update file on your computer, copy it to the SD card, and the camera
 installs it from the card. You can go back to the camera's own firmware at any time.

@@ -44,6 +44,10 @@ SECTIONS {
   .hook_df9     0x6122db7e : { *(.hook_df9) }
   .hook_msr1    0x6128f5ab : { *(.hook_msr1) }    /* Lowest S/S on a dial: the Dial Function screen's A rings -> ls_rg */
   .hook_msr2    0x6128f5ba : { *(.hook_msr2) }
+  .hook_pmp     0x6119a063 : { *(.hook_pmp) }     /* #137 Picture Mode on a button: the camera application's GUI post -> pm_post */
+  .hook_xmp     0x60455d39 : { *(.hook_xmp) }     /* #115 the look in the photo: the JPEG XMP writer after its packet copy -> xm_g */
+  .hook_hvb     0x61050dcf : { *(.hook_hvb) }     /* hsl-swatches: the wheel drawing after its background -> hv_bg (Balance) */
+  .hook_hv      0x61050bbb : { *(.hook_hv) }      /* hsl-swatches: command 13's frame swap -> hv_c13 (the bars' colours) */
   .hook_tone    0x605197d7 : { *(.hook_tone) }
   .hook_fx      0x60555e50 : { *(.hook_fx) }
   .hook_lv      0x6046b8bb : { *(.hook_lv) }
@@ -76,13 +80,14 @@ SECTIONS {
   .hook_pu      0x611d04ec : { *(.hook_pu) }
   .hook_pe      0x611d059c : { *(.hook_pe) }   /* the Picture Mode update's end: the bottom bar back off the grid rows */
   .hook_rr      0x611356e6 : { *(.hook_rr) }   /* the row refresh (property 275's handler): the holder's scene swap */
-  .hook_inf     0x611c29c2 : { *(.hook_inf) }   /* rgb-curves: INFO goes to the row's panel for 5397 / 5398 / RG_IT */
+  .hook_inf     0x611c29c2 : { *(.hook_inf) }   /* rgb-curves: INFO goes to the row's panel for 5397 / 5398 / MX_IT */
   .hook_rsi     0x611c296f : { *(.hook_rsi) }   /* rgb-curves: the held-OK reset the same */
   .hook_mx      0x6051485a : { *(.hook_mx) }    /* colour mix: the matrix function's row-scaling call */
   .hook_bar     0x611d1035 : { *(.hook_bar) }
   .hook_rda     0x611d16b4 : { *(.hook_rda) }
   .hook_rdb     0x611d1725 : { *(.hook_rdb) }
   .hook_si      0x6123043d : { *(.hook_si) }
+  .hook_lv2     0x611d33d8 : { *(.hook_lv2) }
   .hook_rv      0x610cd5c4 : { *(.hook_rv) }
   .hook_rel     0x60b0cdad : { *(.hook_rel) }
   .hook_bga     0x6123825e : { *(.hook_bga) }   /* border preview: the grid builders' grid read -> bl_gv */
@@ -93,6 +98,7 @@ SECTIONS {
   .hook_band    0x610f66d3 : { *(.hook_band) }  /* #127: the grid helper's RECT call, before it -> bl_band */
   .hook_evl     0x601f368f : { *(.hook_evl) }   /* #127: the OSD level setter's OSD1 call -> bz_osd1 */
   .hook_evm     0x6020dcaa : { *(.hook_evm) }   /* #127: the other level write's OSD1 call -> bz_osd2 */
+  .hook_rt      0x610dabe4 : { *(.hook_rt) }    /* #159: the picture object's draw, its end -> rt_draw (row page titles in the camera's font) */
   .hook_fv      0x6120b698 : { *(.hook_fv) }    /* fwver: the Firmware Version page's build, its end -> fv_add */
   .ext2         0x607187a8 : { *(.ext2) }
   .ext7         0x6164afd0 : { *(.ext7) }
@@ -104,9 +110,9 @@ SECTIONS {
   .ext9         0x619a9670 : { *(.ext9) }
   .ext11        0x60f49800 : { *(.ext11) }
   .ext12        0x60f59800 : { *(.ext12) }
-  .ext13        0x60f83000 : { *(.ext13) }   /* v0.30 test 10: the debug log, after the built-in files (#124: moved down, see build.py) */
-  .ext14        0x60f97000 : { *(.ext14) }   /* Halation Radius: its code (16 KiB) */
-  .ext15        0x60f9b000 : { *(.ext15) }   /* fix99-4's space, to 0x60fbd000 = section 6's loaded end; scratch RAM (not loaded) from there to 0x6103f000 */
+  .ext13        0x60f84000 : { *(.ext13) }   /* v0.30 test 10: the debug log, after the built-in files (#124: moved down, see build.py; #115: 4 KiB up) */
+  .ext14        0x60f98000 : { *(.ext14) }   /* Halation Radius: its code (16 KiB) */
+  .ext15        0x60f9c000 : { *(.ext15) }   /* fix99-4's space, to 0x60fbd000 = section 6's loaded end; scratch RAM (not loaded) from there to 0x6103f000 */
   .ext16        0x60a8f800 : { *(.ext16) }   /* #104 framing-lines-3: section 4's gap, GX5-proven (camera 2026-11-27); build.py raises s4's end word */
 }
 color_builder = 0x60518381;
@@ -118,6 +124,7 @@ PA_B9         = 0x610b9eb7;   /* ... the GUI loop's first handler */
 si_get44      = 0x610fd8ef;   /* screen info: the shooting-screen updater's settings getter (d0 id, a0 out) */
 si_sv0        = 0x60b8781f;   /* screen info: the facade's stock SetValue (vtable +4) */
 si_back       = 0x61230443;   /* screen info: after the hook's replaced mov 0x62ceeb54,a0 */
+hz_back2      = 0x611d33dd;   /* #167 lv4: after .hook_lv2 (mov 2664,a2; add d3,a2) */
 pm_back       = 0x611bd90f;
 stock_sel     = 0x60b86a01;
 rng_back      = 0x611d1090;
@@ -149,6 +156,7 @@ pgm_back      = 0x611c3710;
 rsp_back      = 0x611c3cbd;
 sf_stock      = 0x604be2aa;
 wl_back       = 0x604b8d99;         /* ft8: after the work-list key read */
+xmp_back      = 0x60455d3e;         /* #115 the look in the photo: the XMP writer's `ret [d2],8` after its copy */
 su_stock      = 0x604b97db;
 prop_set      = 0x610cd5c4;
 wb_shift      = 0x611d2941;
@@ -199,6 +207,7 @@ AB_GET        = 0x6041a1f9;   /* #114 abkt.s: a setting's value by index (d0 id,
 AB_SET        = 0x60063431;   /* #114 abkt.s: the camera's setter (d0 id, d1 index, a0 store, a1 value), `call ...,[d2,d3,a2,a3],40` */
 WINMAP        = 0x60071018;
 FLUSH         = 0x60070e69;
+LV_GET        = 0x6007d59f;   /* #167 level.s: the level getter (PER_SLOPE), a0 = record, `call ...,[d2,d3,a2,a3],20` */
 RES_SZ        = 0x601d7546;   /* better grain g1: the grain tile's size (resource 0x8001) */
 RES_LD        = 0x604ce6c9;   /* its load into the texture builder's buffer */
 TLD_BACK      = 0x604cf1a9;   /* after that call in the builder 0x604cf0b9 */
@@ -207,6 +216,10 @@ FL_BACK       = 0x6108c7aa;   /* #31 fl1: changeLeverSwitch after its first stor
 FL_BACK2      = 0x6108c7b0;   /* #31 fl1: after its second store */
 FNL_FAC       = 0x60b8696a;   /* #31 fl2: the settings facade -> a0 (vtable +40 = selectable: d0 id, d1 value -> d0 1 / 0) */
 FNL_MOV       = 0x610b6882;   /* #31 fl2: the lever handler's own movie check (d0 1 = movie) */
+PM_VALF       = 0x610833b3;   /* #137 Picture Mode on a button: the dispatcher's value read (hooked: editor.s ar_get) */
+PM_OKP        = 0x6109faf7;   /* ... live view's OK press handler (-> state 0x5911) */
+PM_OKR        = 0x6109fbec;   /* ... state 0x5911's OK release handler (opens the control panel) */
+pm_gc         = 0x6119a06b;   /* ... the table post's call of the GUI event message's builder (Film Rolls' hook site) */
 DS_K1F        = 0x610830c9;   /* Dial Swap: the dispatcher's key -> button setting walk */
 DS_K1B        = 0x61083046;   /* ... after that call (mov d0,d3) */
 DS_FULL       = 0x610831c2;   /* ... the button's full flag */
@@ -291,6 +304,13 @@ GPTR          = 700;
 GMAGIC        = 0x47334d4f;
 GHDR          = 0x0b0ae031;
 GDESC         = 0xa49ecdf8;
+RT_DT         = 0x610e7818;   /* #159 rowtitle.s: the camera's DrawText */
+RT_PD         = 0x610eaf3d;   /* #159 rowtitle.s: the camera's picture draw (a1 -> -> descriptor) */
+RT_PE         = 0x610e59ef;   /* #159 rowtitle.s: the stock call at .hook_rt */
+RT_BACK       = 0x610dabee;   /* #159 rowtitle.s: back after .hook_rt */
+RT_FONT       = 0x610f459d;   /* #159 rowtitle.s: GcSetFontById (a0 gc, d0 id -> a0 the font before) */
+RT_FMODE      = 0x610f4647;   /* #159 rowtitle.s: a0 gc, d0 2, as the camera's text object */
+RT_FREST      = 0x610f50d1;   /* #159 rowtitle.s: a0 the font before: put back */
 GSTOCK_P      = 0xa49ebe40;
 GSTOCK_S      = 4022;
 stock_isdef   = 0x6129bad6;
@@ -365,6 +385,7 @@ rel_ok        = 0x60aeac53;
 cc_swap       = 0x610502fc;         /* the renderers' eglSwapBuffers of their surface (call ..,[],16) */
 cc_w          = 0x62f490cc;         /* the Color Creator surface's width / height (the renderer's vgClear) */
 cc_h          = 0x62f490d0;
+c3d_wheel_end = 0x61051122;         /* command 13's wheel drawing: its `add 484,sp; ret` (hv_bg) */
 vg_seti       = 0x617b4293;         /* [d2,d3],12 */
 vg_trans      = 0x617b4211;         /* vgTranslate past its prologue: [d2,d3],12, d0 / d1 the floats tx / ty */
 cs_choice     = 0x611d0c7f;         /* Picture Mode column update: the choice rows' bar setup ([d2,d3,a2,a3],88; test 12) */
@@ -378,6 +399,8 @@ vg_dpath      = 0x617b4b5f;         /* [d2,d3,a2,a3],28 */
 vg_draw       = 0x617b4b85;         /* [d2,d3,a2],20 */
 vg_cpaint     = 0x617b4bbb;         /* [d2],8 */
 vg_dpaint     = 0x617b4bd6;         /* [d2],8 */
+vg_setpi      = 0x617b4425;         /* vgSetParameteri (0x617b4420 past its movm, add): [d2,d3,a2],28; d0 object, d1 type, a0 value (0x61051715) */
+vg_setpfv     = 0x617b44c7;         /* vgSetParameterfv (0x617b44c2): [d2,d3,a2,a3],32; d0 object, d1 type, a0 the floats, a1 count (as the stock call at 0x61051724) */
 vg_setpaint   = 0x617b4bf0;         /* [d2,d3],12 */
 vg_setcolor   = 0x617b4c29;         /* [d2,d3],12 */         /* Film Rolls: isCtrlReleaseEnable (stock) */
 ex_back       = 0x60457580;         /* v0.27 EXIF: after the hook's 8 bytes */

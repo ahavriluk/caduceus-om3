@@ -5,7 +5,9 @@ card files it needs, the expected checksums, and short notes. No OM firmware is 
 
 | Version | What's new | Status |
 |---|---|---|
-| [v0.41.1-video-trace-alpha.3](v0.41.1-video-trace-alpha.3/NOTES.md) | Local diagnostic kit: earlier dispatcher/startup metadata and automatic DEBUG.TXT setup | Prepared locally; not a public release or confirmed video fix |
+| [v0.42-beta-video-trace-alpha.4](v0.42-beta-video-trace-alpha.4/NOTES.md) | Fork diagnostics synchronized with upstream `main` at `76af19c` | Diagnostic prerelease; recorded-video behavior and camera safety unconfirmed |
+| [v0.42-beta](v0.42-beta/NOTES.md) | Test version: v0.41.1 plus Picture Mode's new row pages in the camera's look, Picture Mode on a button, black and white films, even hue steps, the whole look in each photo's XMP, a Level Gauge choice (Standard or a horizon line) and fixes (#173, #174, #184); both builds (flashed and SD card) in one release | Test version (pre-release), camera-tested |
+| [v0.41.1-video-trace-alpha.3](v0.41.1-video-trace-alpha.3/NOTES.md) | Diagnostic kit: earlier dispatcher/startup metadata and automatic DEBUG.TXT setup | Experimental prerelease; not a confirmed video fix |
 | [v0.40.3-video-sharpening-alpha.2](v0.40.3-video-sharpening-alpha.2/NOTES.md) | Unofficial diagnostic candidate: published settings read and sampled request/setting/gain summaries | Experimental pre-release; recorded-video behavior unconfirmed |
 | [v0.40.3-video-sharpening-alpha.1](v0.40.3-video-sharpening-alpha.1/NOTES.md) | Unofficial fork: global Video Sharpening Off checkbox for supported video/live-view processing classes | Experimental pre-release; not camera-tested |
 | [v0.41.1](v0.41.1/NOTES.md) | v0.41 plus the Fn lever's Drive and Subject Detection kept for each custom mode (#144) | Camera-tested |
@@ -84,4 +86,11 @@ the launchers never copy them to the card.
 (not from `main`), and the launchers in its download make it by default. **v0.29-beta** is published the same way from
 `feature/films-in-camera`; it has no card files (they are built into the firmware). **v0.30.4-alpha** likewise from
 `try/v0.30.4`, **v0.40-alpha** from `try/v0.40-alpha`, **v0.40-beta**, **v0.40-beta2** and **v0.40-beta3** from `try/v0.40-beta`, **v0.40.3-beta** from `try/v0.40.3-beta`, **v0.40.3-beta2** from `try/v0.40.3-beta2`, **v0.40.3-beta3** from `try/v0.40.3-beta3`, **v0.40.3-beta4** from `try/v0.40.3-beta4`, **v0.41-alpha** from `try/v0.41-alpha`, **v0.41-beta** from `try/v0.41-beta`, **v0.41-beta2** from `try/v0.41-beta2`, **v0.41-beta3** from `try/v0.41-beta3`, **v0.41-beta4** from `try/v0.41-beta4`, **v0.41-beta5** from `try/v0.41-beta5`, **v0.41-beta6** from `try/v0.41-beta6`, **v0.41-beta7** from `try/v0.41-beta7`, and **v0.41-beta8** from `try/v0.41-beta8` (its `ISOLOCK.BIN` is attached by hand too).
+
+**From v0.42 on, test versions come from `main` too:** each has its folder here like a full release and is
+published by the same Action as a pre-release (any name with `-alpha`, `-beta` or `-rc`), never marked Latest. The
+`try/...` branches above were the old way. **From v0.42 each version is one release with both builds:** the SD card
+build's `sd.json` sits in the same folder (its checksums under `sd/` in `SHA256SUMS`), and the install zip's launcher
+asks which build. v0.41.1-sd, a folder of its own, was the last separate SD card release.
+
 See [CHANGELOG.md](../CHANGELOG.md) for the full history.

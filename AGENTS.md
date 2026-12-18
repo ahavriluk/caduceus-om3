@@ -17,13 +17,15 @@ commands, and keep replies short.
 | `debug-log/` | `DEBUG.TXT` and how to send a debug log (users are linked here and to `releases/latest/download/DEBUG.TXT`, so every release folder carries `DEBUG.TXT`). |
 | `devkit/photo-code/` | The photo code kit (om3.1 and om3.2) for other developers (reader, examples, demo). |
 | `releases/vX/` | Each release: `patch.json`, card files, `SHA256SUMS`, `NOTES.md`. Pushing a new folder to `main` publishes a GitHub release. |
-| `docs/` | User docs, `DEVELOPER_NOTES.md` (per-release technical summary), `FILM_SIMULATION_ROADMAP.md`, `PHOTO_TO_LOOK.md`. |
+| `docs/` | User docs, `DEVELOPER_NOTES.md` (per-release technical summary), `DESIGN.md` (the design language for the camera pages), `FILM_SIMULATION_ROADMAP.md`, `PHOTO_TO_LOOK.md`. |
 | `research/` | `notes/` = the lab notebook, one file per entry (every address, test and dead end; `notes/INDEX.md` lists them), tools, emulator scripts, archived experiments. See `research/README.md`. |
 | `CHANGELOG.md`, `ROADMAP.md` | Released changes; planned features. |
 | `pages/` | The guide pages on GitHub Pages (install, using, faq, roadmap, changelog; style and renderer in `pages/site/`). They read `docs/INSTALL.md`, `docs/USING.md`, `docs/FAQ.md`, `ROADMAP.md` and `CHANGELOG.md` when opened: edit those files, not the pages. The tour is the site's front page: `index.html` at the root, its pictures in `pages/showcase/img/` (made by `research/showcase/make.sh`); LookLab is `looklab/`. |
 
-Branches: `main` = released and safe. `feature/...` = work meant to ship (README banner says its status).
-`experiment/...` = a test that answers a question, not for use.
+Branches (owner, 2026-12-15, from crombach's suggestion in #136): `main` = the newest code; every pull request goes
+to `main`. Released and safe = the newest full release on the Releases page (its tag), not `main`. `feature/...` =
+work meant to ship (README banner says its status). `experiment/...` = a test that answers a question, not for use.
+No long-lived beta branches (`try/...` was the old way, up to v0.41-beta9).
 
 ## Before you start
 
@@ -31,6 +33,8 @@ Branches: `main` = released and safe. `feature/...` = work meant to ship (README
    change, and `docs/DEVELOPER_NOTES.md` for the current release. No summary yet: read the area's entries
    (`grep ' AREA' research/notes/INDEX.md`) and write the summary from them (`research/README.md`, "Area summaries").
 2. Check `docs/FILM_SIMULATION_ROADMAP.md` and `ROADMAP.md` for status, and the branch list for work in progress.
+   A page the firmware draws on the camera's screens (menus, row pages, hints, left-column cells) follows
+   `docs/DESIGN.md`, the design language for the camera pages; read it before you design or change one.
 3. State what is known and how: "camera-tested" (seen on a real OM-3), "emulator only", or "analysis / guess".
    Never present emulator results or guesses as camera results.
 4. **Firmware work needs the workspace:** `research/setup.sh PATH` (about 2 minutes the first time, seconds after).
@@ -87,6 +91,15 @@ Branches: `main` = released and safe. `feature/...` = work meant to ship (README
   saved settings there (the build's `BUNDLES.BIN` is a neutral one, for new users only).
 
 ## Releasing
+
+Test versions (alpha, beta, rc) and full releases are made the same way, from `main`: a test build of `main`, the
+owner's camera test, then a `releases/vX` folder pushed to `main` (owner's OK), which tags that commit and publishes
+the release. A name with `-alpha`, `-beta` or `-rc` is published as a pre-release, never "Latest"; the README "Latest"
+line and the install guide stay on the last full release. A fix for an old release without the newer features: a short
+branch from that release's tag, only then. **One release per version, both builds (owner, 2026-12-15, crombach's
+suggestion in #181):** from v0.42 the SD card build is in the same `releases/vX` folder (its `sd.json`; its checksums in
+`SHA256SUMS` under `sd/`, e.g. `sd/DCOLYMP/E1479999.BIN`), one release page and one install zip whose launcher asks
+which build. No more `vX-sd` folders (v0.41.1-sd was the last).
 
 `tools/mkpatch.py` makes `releases/vX/patch.json` from a build; `firmware/patch.py --release vX` must rebuild the
 camera-tested package byte for byte (`SHA256SUMS`). Update `CHANGELOG.md` (its section and a row in the "At a glance" table), `releases/README.md`, `README.md` (the

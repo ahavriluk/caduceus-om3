@@ -1,5 +1,5 @@
 #!/bin/bash
-# Fork diagnostic test kit: video-trace alpha.3, not a confirmed video sharpening fix.
+# Fork diagnostic test kit: video-trace alpha.4, not a confirmed video sharpening fix.
 # Uses Python if the Mac has a real one. Otherwise downloads a portable Python (no installer, no Command Line Tools).
 cd "$(dirname "$0")"
 PYVER="3.12.16+20261208"
@@ -45,5 +45,5 @@ PY="$(real_python)" || PY="$(portable_python)" || {
   pause; exit 1
 }
 [ -f /etc/ssl/cert.pem ] && export SSL_CERT_FILE=/etc/ssl/cert.pem
-"$PY" firmware/patch.py --release v0.41.1-video-trace-alpha.3 "$@"
+"$PY" firmware/patch.py --release v0.42-beta-video-trace-alpha.4 "$@"
 pause
